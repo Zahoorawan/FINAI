@@ -1,0 +1,245 @@
+import csv
+import io
+import uuid
+from datetime import date
+
+from fastapi import APIRouter, File, Form, HTTPException, Query, Response, UploadFile, status
+from sqlalchemy import select
+
+from finai.api.deps import CurrentUser, DbSession, UserImports, UserLedger
+from finai.api.schemas import (
+    AccountIn,
+    AccountOut,
+    CategoryOut,
+    CommitIn,
+    CommitOut,
+    ImportOut,
+    LoginIn,
+    ProfileIn,
+    RegisterIn,
+    SmsImportIn,
+    TokenOut,
+    TransactionIn,
+    TransactionOut,
+    TransactionPatch,
+    UserOut,
+)
+from finai.auth import service as auth
+from finai.ingestion.service import ImportClosed, RowEdit
+from finai.ingestion.statements import StatementError
+from finai.ingestion.types import ParsedTxn
+from finai.ledger import NotFound
+from finai.models import Category
+
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+
+router = APIRouter()
+
+
+def _not_found(exc: NotFound) -> HTTPException:
+    return HTTPException(status.HTTP_404_NOT_FOUND, f"No such {exc}")
+
+
+# ---- auth and profile -------------------------------------------------------------
+
+
+@router.post("/auth/register", response_model=TokenOut, status_code=201, tags=["auth"])
+def register(body: RegisterIn, session: DbSession) -> TokenOut:
+    try:
+        user = auth.register(session, body.email, body.password, body.full_name)
+    except auth.AuthError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    session.commit()
+    return TokenOut(access_token=auth.issue_token(user.id))
+
+
+@router.post("/auth/login", response_model=TokenOut, tags=["auth"])
+def login(body: LoginIn, session: DbSession) -> TokenOut:
+    try:
+        user = auth.authenticate(session, body.email, body.password)
+    except auth.AuthError as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(exc)) from exc
+    return TokenOut(access_token=auth.issue_token(user.id))
+
+
+@router.get("/me", response_model=UserOut, tags=["auth"])
+def me(user: CurrentUser) -> UserOut:
+    return UserOut.model_validate(user)
+
+
+@router.patch("/me", response_model=UserOut, tags=["auth"])
+def update_me(body: ProfileIn, user: CurrentUser, session: DbSession) -> UserOut:
+    for key, value in body.model_dump(exclude_unset=True).items():
+        setattr(user, key, value)
+    session.commit()
+    return UserOut.model_validate(user)
+
+
+@router.delete("/me", status_code=204, tags=["auth"])
+def delete_me(user: CurrentUser, session: DbSession) -> Response:
+    """Delete the account and, by cascade, all of the user's data (FR-29)."""
+    session.delete(user)
+    session.commit()
+    return Response(status_code=204)
+
+
+# ---- reference data and accounts ---------------------------------------------------
+
+
+@router.get("/categories", response_model=list[CategoryOut], tags=["ledger"])
+def categories(session: DbSession, _: CurrentUser) -> list[CategoryOut]:
+    rows = session.scalars(select(Category).order_by(Category.kind, Category.name))
+    return [CategoryOut.model_validate(c) for c in rows]
+
+
+@router.get("/accounts", response_model=list[AccountOut], tags=["ledger"])
+def accounts(ledger: UserLedger) -> list[AccountOut]:
+    return [AccountOut.of(a) for a in ledger.accounts()]
+
+
+@router.post("/accounts", response_model=AccountOut, status_code=201, tags=["ledger"])
+def add_account(body: AccountIn, ledger: UserLedger, session: DbSession) -> AccountOut:
+    account = ledger.add_account(body.kind, body.institution, body.last4, body.nickname)
+    session.commit()
+    return AccountOut.of(account)
+
+
+# ---- transactions ------------------------------------------------------------------
+
+
+@router.get("/transactions", response_model=list[TransactionOut], tags=["ledger"])
+def list_transactions(
+    ledger: UserLedger,
+    start: date | None = None,
+    end: date | None = None,
+    category: str | None = None,
+    q: str | None = Query(default=None, max_length=100),
+    limit: int = Query(default=50, le=500),
+    offset: int = Query(default=0, ge=0),
+) -> list[TransactionOut]:
+    return [TransactionOut.of(t) for t in ledger.find(start, end, category, q, limit, offset)]
+
+
+@router.post("/transactions", response_model=TransactionOut, status_code=201, tags=["ledger"])
+def add_transaction(body: TransactionIn, ledger: UserLedger, session: DbSession) -> TransactionOut:
+    txn = ParsedTxn(
+        txn_date=body.txn_date,
+        txn_time=body.txn_time,
+        amount=body.amount,
+        direction=body.direction,
+        channel=body.channel,
+        merchant_raw=body.merchant_raw,
+        note=body.note,
+    )
+    try:
+        row = ledger.add_manual(txn, body.account_id, body.category_slug)
+    except NotFound as exc:
+        raise _not_found(exc) from exc
+    except KeyError as exc:
+        raise HTTPException(422, "Unknown category") from exc
+    session.commit()
+    return TransactionOut.of(row)
+
+
+@router.patch("/transactions/{txn_id}", response_model=TransactionOut, tags=["ledger"])
+def update_transaction(txn_id: uuid.UUID, body: TransactionPatch, ledger: UserLedger, session: DbSession) -> TransactionOut:
+    try:
+        row = ledger.update(txn_id, body.model_dump(exclude_unset=True))
+    except NotFound as exc:
+        raise _not_found(exc) from exc
+    except KeyError as exc:
+        raise HTTPException(422, "Unknown category") from exc
+    session.commit()
+    session.refresh(row)
+    return TransactionOut.of(row)
+
+
+@router.delete("/transactions/{txn_id}", status_code=204, tags=["ledger"])
+def delete_transaction(txn_id: uuid.UUID, ledger: UserLedger, session: DbSession) -> Response:
+    try:
+        ledger.delete(txn_id)
+    except NotFound as exc:
+        raise _not_found(exc) from exc
+    session.commit()
+    return Response(status_code=204)
+
+
+@router.get("/transactions/export.csv", tags=["ledger"])
+def export_csv(ledger: UserLedger) -> Response:
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["date", "time", "account", "direction", "amount", "category", "merchant", "note", "channel", "source"])
+    offset = 0
+    while batch := ledger.find(limit=500, offset=offset):
+        for t in batch:
+            o = TransactionOut.of(t)
+            writer.writerow([o.txn_date, o.txn_time or "", o.account_name, o.direction, o.amount,
+                             o.category_name, o.merchant or "", o.note or "", o.channel, o.created_via])
+        offset += len(batch)
+    return Response(out.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="finai-transactions.csv"'})
+
+
+@router.get("/summary/month", tags=["insights"])
+def month_summary(ledger: UserLedger, year: int | None = None, month: int | None = Query(default=None, ge=1, le=12)) -> dict:
+    today = date.today()
+    return ledger.month_summary(year or today.year, month or today.month)
+
+
+# ---- imports -------------------------------------------------------------------------
+
+
+@router.post("/imports/sms", response_model=ImportOut, status_code=201, tags=["imports"])
+def import_sms(body: SmsImportIn, imports: UserImports, session: DbSession) -> ImportOut:
+    batch = imports.preview_sms(body.text, body.received_on or date.today(), body.account_id)
+    session.commit()
+    return ImportOut.of(batch)
+
+
+@router.post("/imports/statement", response_model=ImportOut, status_code=201, tags=["imports"])
+async def import_statement(
+    imports: UserImports,
+    session: DbSession,
+    file: UploadFile = File(...),
+    account_id: uuid.UUID | None = Form(default=None),
+) -> ImportOut:
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "Statements up to 10 MB are supported")
+    try:
+        batch = imports.preview_statement(file.filename or "statement", data, account_id)
+    except StatementError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    session.commit()
+    return ImportOut.of(batch)
+
+
+@router.get("/imports/{batch_id}", response_model=ImportOut, tags=["imports"])
+def get_import(batch_id: uuid.UUID, imports: UserImports) -> ImportOut:
+    try:
+        return ImportOut.of(imports.get(batch_id))
+    except NotFound as exc:
+        raise _not_found(exc) from exc
+
+
+@router.post("/imports/{batch_id}/commit", response_model=CommitOut, tags=["imports"])
+def commit_import(batch_id: uuid.UUID, body: CommitIn, imports: UserImports, session: DbSession) -> CommitOut:
+    edits = [RowEdit(e.index, e.include, e.category_slug, e.account_id) for e in body.edits]
+    try:
+        created, duplicates = imports.commit(batch_id, edits)
+    except NotFound as exc:
+        raise _not_found(exc) from exc
+    except ImportClosed as exc:
+        raise HTTPException(409, str(exc)) from exc
+    session.commit()
+    return CommitOut(created=created, duplicates=duplicates)
+
+
+@router.delete("/imports/{batch_id}", status_code=204, tags=["imports"])
+def discard_import(batch_id: uuid.UUID, imports: UserImports, session: DbSession) -> Response:
+    try:
+        imports.discard(batch_id)
+    except NotFound as exc:
+        raise _not_found(exc) from exc
+    session.commit()
+    return Response(status_code=204)

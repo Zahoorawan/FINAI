@@ -1,0 +1,192 @@
+"""Database schema (report Chapter 5).
+
+Money is NUMERIC(14,2), keys are UUIDs, timestamps are UTC with time zone.
+Amounts are always positive; `direction` gives the sign (business rule ii).
+"""
+
+import uuid
+from datetime import date, datetime, time
+from decimal import Decimal
+
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Numeric,
+    REAL,
+    String,
+    Text,
+    Time,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import CITEXT, JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from finai.db import Base
+
+Money = Numeric(14, 2)
+
+
+def _pk() -> Mapped[uuid.UUID]:
+    return mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+
+
+def _created() -> Mapped[datetime]:
+    return mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+def _user_fk() -> Mapped[uuid.UUID]:
+    return mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+
+
+class User(Base):
+    __tablename__ = "users"
+    __table_args__ = (CheckConstraint("language_pref in ('en','ur','roman_ur')"),)
+
+    id: Mapped[uuid.UUID] = _pk()
+    email: Mapped[str] = mapped_column(CITEXT, unique=True)
+    password_hash: Mapped[str] = mapped_column(Text)
+    full_name: Mapped[str] = mapped_column(Text)
+    language_pref: Mapped[str] = mapped_column(String(10), default="en")
+    monthly_income: Mapped[Decimal | None] = mapped_column(Money)
+    whatsapp_phone_hash: Mapped[str | None] = mapped_column(Text, unique=True)
+    created_at: Mapped[datetime] = _created()
+
+
+class Account(Base):
+    __tablename__ = "accounts"
+    __table_args__ = (CheckConstraint("kind in ('bank','wallet','card','cash')"),)
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _user_fk()
+    kind: Mapped[str] = mapped_column(String(10))
+    institution: Mapped[str] = mapped_column(Text)
+    last4: Mapped[str | None] = mapped_column(String(4))
+    nickname: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created()
+
+
+class Category(Base):
+    """Reference data: ~17 spending groups aligned with HIES, plus income groups."""
+
+    __tablename__ = "categories"
+    __table_args__ = (CheckConstraint("kind in ('expense','income','transfer')"),)
+
+    id: Mapped[uuid.UUID] = _pk()
+    slug: Mapped[str] = mapped_column(String(40), unique=True)
+    name: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(String(10))
+    hies_group: Mapped[str | None] = mapped_column(Text)
+
+
+class Merchant(Base):
+    __tablename__ = "merchants"
+
+    id: Mapped[uuid.UUID] = _pk()
+    canonical_name: Mapped[str] = mapped_column(Text, unique=True)
+    default_category_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("categories.id", ondelete="RESTRICT")
+    )
+    merchant_type: Mapped[str | None] = mapped_column(Text)
+    aliases: Mapped[list["MerchantAlias"]] = relationship(
+        back_populates="merchant", cascade="all, delete-orphan"
+    )
+
+
+class MerchantAlias(Base):
+    __tablename__ = "merchant_aliases"
+
+    id: Mapped[uuid.UUID] = _pk()
+    merchant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("merchants.id", ondelete="CASCADE"))
+    alias: Mapped[str] = mapped_column(Text, unique=True)
+    merchant: Mapped[Merchant] = relationship(back_populates="aliases")
+
+
+class CategoryOverride(Base):
+    """A user's correction, applied first for the same merchant (FR-12)."""
+
+    __tablename__ = "category_overrides"
+    __table_args__ = (UniqueConstraint("user_id", "merchant_key"),)
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _user_fk()
+    merchant_key: Mapped[str] = mapped_column(Text)
+    category_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("categories.id", ondelete="RESTRICT"))
+    created_at: Mapped[datetime] = _created()
+
+
+class ImportBatch(Base):
+    __tablename__ = "import_batches"
+    __table_args__ = (
+        CheckConstraint("source in ('pdf','csv','sms','whatsapp')"),
+        CheckConstraint("status in ('preview','committed','discarded')"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _user_fk()
+    account_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE")
+    )
+    source: Mapped[str] = mapped_column(String(10))
+    status: Mapped[str] = mapped_column(String(10), default="preview")
+    filename: Mapped[str | None] = mapped_column(Text)
+    summary: Mapped[dict] = mapped_column(JSONB, default=dict)
+    rows: Mapped[list] = mapped_column(JSONB, default=list)
+    created_at: Mapped[datetime] = _created()
+
+
+class RawMessage(Base):
+    """Every pasted or forwarded SMS, kept with how it was classified."""
+
+    __tablename__ = "raw_messages"
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _user_fk()
+    batch_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("import_batches.id", ondelete="CASCADE"))
+    text: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(String(20))
+    parser: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created()
+
+
+class Transaction(Base):
+    __tablename__ = "transactions"
+    __table_args__ = (
+        UniqueConstraint("user_id", "dedupe_key"),
+        CheckConstraint("amount > 0"),
+        CheckConstraint("direction in ('debit','credit')"),
+        CheckConstraint("channel in ('card','ibft','raast','wallet','atm','bill','cash','other')"),
+        CheckConstraint("created_via in ('pdf','csv','sms','whatsapp','manual','voice')"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _user_fk()
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), index=True
+    )
+    batch_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("import_batches.id", ondelete="SET NULL")
+    )
+    txn_date: Mapped[date] = mapped_column(Date, index=True)
+    txn_time: Mapped[time | None] = mapped_column(Time)
+    amount: Mapped[Decimal] = mapped_column(Money)
+    direction: Mapped[str] = mapped_column(String(6))
+    channel: Mapped[str] = mapped_column(String(6), default="other")
+    merchant_raw: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    merchant_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("merchants.id", ondelete="SET NULL")
+    )
+    category_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("categories.id", ondelete="RESTRICT"))
+    balance_after: Mapped[Decimal | None] = mapped_column(Money)
+    reference: Mapped[str | None] = mapped_column(Text)
+    anomaly_score: Mapped[float | None] = mapped_column(REAL)
+    dedupe_key: Mapped[str] = mapped_column(Text)
+    created_via: Mapped[str] = mapped_column(String(10))
+    created_at: Mapped[datetime] = _created()
+
+    category: Mapped[Category] = relationship(lazy="joined")
+    account: Mapped[Account] = relationship(lazy="joined")
+    merchant: Mapped[Merchant | None] = relationship(lazy="joined")

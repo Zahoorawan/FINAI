@@ -1,0 +1,26 @@
+# secrets
+.env
+.env.*
+!.env.example
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+# node / expo
+node_modules/
+.expo/
+dist/
+web-build/
+# data and models (regenerate, never commit)
+data/raw/
+data/private/
+*.parquet
+models/*.bin
+models/*.safetensors
+uploads/
+# os
+.DS_Store
+Thumbs.db
