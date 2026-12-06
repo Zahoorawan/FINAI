@@ -1,4 +1,4 @@
-import { Goal, MessageCircle, Repeat, Wallet, type LucideIcon } from 'lucide-react';
+import { Goal, MessageCircle, Wallet, type LucideIcon } from 'lucide-react';
 
 import { PageHeader } from '@/components/ui';
 
@@ -28,16 +28,6 @@ export const UPCOMING = {
       'Target amount and date, with progress from your real surplus',
       'What-if: “if I spend 5,000 less on food, when do I reach it?”',
       'Monthly amount needed, recalculated as your income changes',
-    ],
-  },
-  recurring: {
-    title: 'Bills and subscriptions',
-    description: 'Rent, utilities and subscriptions, found automatically from your history.',
-    icon: Repeat,
-    points: [
-      'Detects repeating payments by merchant, amount and interval',
-      'Shows what is due next and what changed in price',
-      'Flags a subscription you stopped using',
     ],
   },
   assistant: {

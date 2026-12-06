@@ -16,3 +16,7 @@ Words the code and the report use with one meaning each.
 - **Persona**: one synthetic person PakLedger generates (student, salaried, family, freelancer), with income pattern, accounts, city and spending tilt.
 - **HIES shares**: household consumption shares by group from HIES 2024-25 that PakLedger budgets with; **calibration** is the check that generated shares match them.
 - **Leave-merchants-out split**: the evaluation split where no test merchant or payee appears in training, so scores measure generalisation to new merchants.
+- **Projection**: where this month's spending will end: spent so far plus the forecast for the remaining days, with an 80% **interval**. Made by `finai.forecasting.project_month`.
+- **Backtest (rolling origin)**: fit on the days before an origin date, forecast the days after, repeat for several origins. Scored by MAE, RMSE, sMAPE and **MASE** (error relative to a simple reference; below 1 beats it).
+- **Recurring series**: payments to the same payee at a regular interval (weekly, monthly, yearly). Has a **next due** date, an expected amount and any **price change**. Starts as `suggested`; the user can `confirm` or `dismiss` it.
+- **Anomaly flag**: an unusual debit with a **reason** (duplicate, large_for_merchant, new_merchant, large_for_category, odd_hour) and a sentence for the user. `open` until the user dismisses it.

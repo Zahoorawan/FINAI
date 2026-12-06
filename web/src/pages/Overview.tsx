@@ -1,14 +1,18 @@
 import NumberFlow from '@number-flow/react';
-import { ArrowRight, FileText, MessageSquareText, PenLine } from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ArrowRight, FileText, MessageSquareText, PenLine, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { toast } from 'sonner';
 
 import { CategoryBars, MonthlyBars, PaceChart } from '@/components/Charts';
 import { MonthSwitcher, useWorkspace } from '@/components/Shell';
 import { TxnTable } from '@/components/TxnTable';
 import { Button, cx, PageHeader, Skeleton } from '@/components/ui';
-import { monthLabel, monthRange, pctChange, shiftMonth, thisMonth } from '@/lib/format';
-import { useDaily, useMonths, useMonthSummary, useTransactions } from '@/lib/queries';
+import { ApiError, post } from '@/lib/api';
+import { daysUntil, dueLabel, money, monthLabel, monthRange, pctChange, shiftMonth, shortDate, thisMonth } from '@/lib/format';
+import { useAnomalies, useDaily, useForecast, useMonths, useMonthSummary, useRecurring, useTransactions } from '@/lib/queries';
+import type { Anomaly } from '@/lib/types';
 
 let introPlayed = false;
 
@@ -17,6 +21,7 @@ export default function Overview() {
   const navigate = useNavigate();
   const summary = useMonthSummary(month);
   const daily = useDaily(month);
+  const forecast = useForecast(month);
   const months = useMonths(6);
   const range = monthRange(month);
   const latest = useTransactions({ start: range.start, end: range.end, limit: 8 });
@@ -65,14 +70,30 @@ export default function Overview() {
         <Stat i={2} intro={intro} label="Kept" value={kept} loading={!s} tone={kept < 0 ? 'negative' : 'default'}>
           {income > 0 ? `${Math.round((kept / income) * 100)}% of what came in` : 'Add income to see this'}
         </Stat>
-        <Stat i={3} intro={intro} label="Daily average" value={daysElapsed ? spent / daysElapsed : 0} loading={!s}>
-          Over {daysElapsed} {daysElapsed === 1 ? 'day' : 'days'}
-        </Stat>
+        {isCurrent ? (
+          <Stat i={3} intro={intro} label="Projected month-end" value={forecast.data?.projected_total ?? 0} loading={!forecast.data}>
+            {forecast.data ? `Likely ${money(forecast.data.low)} to ${money(forecast.data.high)}` : null}
+          </Stat>
+        ) : (
+          <Stat i={3} intro={intro} label="Daily average" value={daysElapsed ? spent / daysElapsed : 0} loading={!s}>
+            Over {daysElapsed} {daysElapsed === 1 ? 'day' : 'days'}
+          </Stat>
+        )}
       </section>
 
       <section className="grid grid-cols-1 gap-3 xl:grid-cols-3">
-        <Panel i={4} intro={intro} title="Spending pace" subtitle={`Running total, compared with ${prevName}`} className="xl:col-span-2">
-          {daily.data ? <PaceChart month={month} daily={daily.data} /> : <Skeleton className="h-[300px]" />}
+        <Panel
+          i={4}
+          intro={intro}
+          title="Spending pace"
+          subtitle={isCurrent ? `Running total and where it is heading, compared with ${prevName}` : `Running total, compared with ${prevName}`}
+          className="xl:col-span-2"
+        >
+          {daily.data ? (
+            <PaceChart month={month} daily={daily.data} forecast={isCurrent ? forecast.data : undefined} />
+          ) : (
+            <Skeleton className="h-[300px]" />
+          )}
         </Panel>
         <Panel
           i={5}
@@ -98,8 +119,13 @@ export default function Overview() {
       </section>
 
       <section className="grid grid-cols-1 gap-3 xl:grid-cols-3">
+        <UnusualActivity i={6} intro={intro} />
+        <ComingUp i={7} intro={intro} />
+      </section>
+
+      <section className="grid grid-cols-1 gap-3 xl:grid-cols-3">
         <Panel
-          i={6}
+          i={8}
           intro={intro}
           title="Latest in the month"
           className="xl:col-span-2"
@@ -112,11 +138,123 @@ export default function Overview() {
         >
           <TxnTable rows={latest.data} loading={latest.isLoading} compact />
         </Panel>
-        <Panel i={7} intro={intro} title="Last six months">
+        <Panel i={9} intro={intro} title="Last six months">
           {months.data ? <MonthlyBars months={months.data} /> : <Skeleton className="h-[260px]" />}
         </Panel>
       </section>
     </div>
+  );
+}
+
+function UnusualActivity({ i, intro }: { i: number; intro: boolean }) {
+  const anomalies = useAnomalies();
+  const rows = anomalies.data ?? [];
+  return (
+    <Panel
+      i={i}
+      intro={intro}
+      title="Unusual activity"
+      subtitle={rows.length ? 'Payments that do not fit your usual pattern. Dismiss the ones you recognise.' : undefined}
+      className="xl:col-span-2"
+      flush
+    >
+      {!anomalies.data ? (
+        <div className="flex flex-col gap-2 px-5 pb-4">
+          <Skeleton className="h-11" />
+          <Skeleton className="h-11" />
+        </div>
+      ) : rows.length ? (
+        <ul className="flex flex-col">
+          {rows.slice(0, 5).map((a) => (
+            <AnomalyRow key={a.id} anomaly={a} />
+          ))}
+          {rows.length > 5 ? <li className="border-t border-line px-5 py-2.5 text-[13px] text-ink-3">{rows.length - 5} more older ones</li> : null}
+        </ul>
+      ) : (
+        <p className="px-5 pb-5 text-[13px] text-ink-3">Nothing unusual. FinAI checks for double charges, new places at odd hours and amounts far above your normal.</p>
+      )}
+    </Panel>
+  );
+}
+
+function AnomalyRow({ anomaly: a }: { anomaly: Anomaly }) {
+  const queryClient = useQueryClient();
+  const t = a.transaction;
+  const dismiss = useMutation({
+    mutationFn: () => post<Anomaly>(`/anomalies/${a.id}/dismiss`),
+    onSuccess: () => {
+      queryClient.setQueryData<Anomaly[]>(['anomalies'], (old) => old?.filter((x) => x.id !== a.id));
+      void queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      toast.success('Dismissed', { description: `${t.merchant ?? t.merchant_raw ?? 'This payment'} will not be flagged again.` });
+    },
+    onError: (e) => toast.error((e as ApiError).message),
+  });
+  return (
+    <li className="flex items-center gap-4 border-t border-line px-5 py-2.5">
+      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-[14px]">{t.merchant ?? t.merchant_raw ?? t.note ?? t.category_name}</span>
+        <span className="truncate text-[12px] text-ink-3">
+          {shortDate(t.txn_date)}
+          {t.txn_time ? `, ${t.txn_time.slice(0, 5)}` : ''} · {a.detail}
+        </span>
+      </div>
+      <span className="num shrink-0 text-[14px]">{money(t.amount, { exact: true })}</span>
+      <Button
+        kind="ghost"
+        className="h-8 w-8 shrink-0 px-0 text-ink-3 hover:text-ink"
+        busy={dismiss.isPending}
+        onClick={() => dismiss.mutate()}
+        aria-label={`Dismiss alert for ${t.merchant ?? 'this payment'}`}
+        title="I recognise this"
+      >
+        {dismiss.isPending ? null : <X size={14} />}
+      </Button>
+    </li>
+  );
+}
+
+function ComingUp({ i, intro }: { i: number; intro: boolean }) {
+  const recurring = useRecurring();
+  const due = (recurring.data ?? [])
+    .filter((b) => b.status !== 'dismissed' && b.direction === 'debit' && daysUntil(b.next_due) <= 14)
+    .sort((a, b) => a.next_due.localeCompare(b.next_due));
+  return (
+    <Panel
+      i={i}
+      intro={intro}
+      title="Bills in the next two weeks"
+      flush
+      action={
+        <Link to="/recurring" className="text-[13px] text-ink-2 hover:text-ink">
+          All
+        </Link>
+      }
+    >
+      {!recurring.data ? (
+        <div className="flex flex-col gap-2 px-5 pb-4">
+          <Skeleton className="h-9" />
+          <Skeleton className="h-9" />
+        </div>
+      ) : due.length ? (
+        <ul className="flex flex-col">
+          {due.slice(0, 6).map((b) => (
+            <li key={b.id} className="flex items-baseline justify-between gap-3 border-t border-line px-5 py-2.5">
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate text-[14px]">{b.label}</span>
+                <span className={cx('text-[12px]', daysUntil(b.next_due) < 0 ? 'text-warning' : 'text-ink-3')}>{dueLabel(b.next_due)}</span>
+              </span>
+              <span className="num shrink-0 text-[14px]">
+                {b.amount_varies ? <span className="text-[12px] text-ink-3">about </span> : null}
+                {money(b.expected_amount)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="px-5 pb-5 text-[13px] text-ink-3">Nothing due in the next two weeks.</p>
+      )}
+    </Panel>
   );
 }
 

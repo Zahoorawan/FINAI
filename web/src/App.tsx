@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { Shell } from './components/Shell';
 import { Spinner } from './components/ui';
 import { useAuth } from './lib/auth';
+import Bills from './pages/Bills';
 import ImportReview from './pages/ImportReview';
 import Overview from './pages/Overview';
 import SignIn from './pages/SignIn';
@@ -34,6 +35,7 @@ export default function App() {
         <Route index element={<Overview />} />
         <Route path="transactions" element={<Transactions />} />
         <Route path="imports/:id" element={<ImportReview />} />
+        <Route path="recurring" element={<Bills />} />
         {Object.keys(UPCOMING).map((key) => (
           <Route key={key} path={key} element={<Upcoming page={key as keyof typeof UPCOMING} />} />
         ))}

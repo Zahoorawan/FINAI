@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-from finai.models import Account, ImportBatch, Transaction
+from finai.models import Account, AnomalyFlag, ImportBatch, RecurringSeries, Transaction
 
 Direction = Literal["debit", "credit"]
 Channel = Literal["card", "ibft", "raast", "wallet", "atm", "bill", "cash", "other"]
@@ -109,6 +109,7 @@ class TransactionOut(BaseModel):
     category_source: str | None
     category_confidence: float | None
     created_via: str
+    anomaly: str | None = None  # why the transaction looks unusual, while the flag is open
 
     @classmethod
     def of(cls, t: Transaction) -> "TransactionOut":
@@ -130,6 +131,7 @@ class TransactionOut(BaseModel):
             category_source=t.category_source,
             category_confidence=t.category_confidence,
             created_via=t.created_via,
+            anomaly=t.flag.detail if t.flag is not None and t.flag.status == "open" else None,
         )
 
 
@@ -166,3 +168,87 @@ class CommitIn(BaseModel):
 class CommitOut(BaseModel):
     created: int
     duplicates: int
+
+
+class ForecastDayOut(BaseModel):
+    date: date
+    actual: float | None
+    forecast: float | None
+
+
+class MonthForecastOut(BaseModel):
+    year: int
+    month: int
+    spent_so_far: float
+    projected_total: float
+    low: float
+    high: float
+    model: str
+    days: list[ForecastDayOut]
+
+
+class CategoryForecastOut(BaseModel):
+    slug: str
+    name: str
+    spent_so_far: float
+    projected_total: float
+    low: float
+    high: float
+    model: str
+
+
+class RecurringOut(BaseModel):
+    id: uuid.UUID
+    label: str
+    direction: str
+    interval: str
+    category_slug: str | None
+    category_name: str | None
+    expected_amount: Decimal
+    monthly_amount: Decimal
+    amount_varies: bool
+    last_date: date
+    last_amount: Decimal
+    next_due: date
+    previous_amount: Decimal | None
+    price_changed_on: date | None
+    occurrences: int
+    status: str
+
+    @classmethod
+    def of(cls, s: RecurringSeries) -> "RecurringOut":
+        per_month = {"weekly": Decimal(52) / Decimal(12), "monthly": Decimal(1), "yearly": Decimal(1) / Decimal(12)}
+        return cls(
+            id=s.id,
+            label=s.merchant.canonical_name if s.merchant else s.label,
+            direction=s.direction,
+            interval=s.interval,
+            category_slug=s.category.slug if s.category else None,
+            category_name=s.category.name if s.category else None,
+            expected_amount=s.expected_amount,
+            monthly_amount=(s.expected_amount * per_month[s.interval]).quantize(Decimal("0.01")),
+            amount_varies=s.amount_varies,
+            last_date=s.last_date,
+            last_amount=s.last_amount,
+            next_due=s.next_due,
+            previous_amount=s.previous_amount,
+            price_changed_on=s.price_changed_on,
+            occurrences=s.occurrences,
+            status=s.status,
+        )
+
+
+class RecurringPatch(BaseModel):
+    status: Literal["suggested", "confirmed", "dismissed"]
+
+
+class AnomalyOut(BaseModel):
+    id: uuid.UUID
+    reason: str
+    detail: str
+    score: float
+    transaction: TransactionOut
+
+    @classmethod
+    def of(cls, f: AnomalyFlag) -> "AnomalyOut":
+        return cls(id=f.id, reason=f.reason, detail=f.detail, score=f.score, transaction=TransactionOut.of(f.transaction))

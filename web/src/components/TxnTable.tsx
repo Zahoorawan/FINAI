@@ -57,7 +57,12 @@ export function TxnTable({ rows, loading, compact }: { rows: Transaction[] | und
               <td className="num py-2.5 pl-5 text-[13px] text-ink-2">{shortDate(t.txn_date)}</td>
               <td className="py-2.5 pl-4">
                 <div className="flex min-w-0 flex-col">
-                  <span className="truncate">{t.merchant ?? t.note ?? t.category_name}</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate">{t.merchant ?? t.note ?? t.category_name}</span>
+                    {t.anomaly ? (
+                      <span className="size-1.5 shrink-0 rounded-full bg-warning" title={t.anomaly} aria-label={`Unusual: ${t.anomaly}`} role="img" />
+                    ) : null}
+                  </span>
                   {t.note && t.merchant ? <span className="truncate text-[12px] text-ink-3">{t.note}</span> : null}
                 </div>
               </td>
@@ -208,6 +213,8 @@ function TxnSheet({ txn, onClose }: { txn: Transaction | null; onClose: () => vo
               {t.txn_time ? `, ${t.txn_time.slice(0, 5)}` : ''}
             </span>
           </div>
+
+          {t.anomaly ? <Notice tone="warning">{t.anomaly}. Dismiss it on the Overview if you recognise it.</Notice> : null}
 
           <dl className="grid grid-cols-[120px_1fr] gap-x-4 gap-y-3 text-[13px]">
             <dt className="text-ink-3">Category</dt>

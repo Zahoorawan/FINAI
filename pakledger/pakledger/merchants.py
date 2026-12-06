@@ -379,6 +379,9 @@ Debit card fee | DEBIT CARD ANNUAL FEE; CARD ISSUANCE FEE |
 }
 
 
+# Billers: paid by monthly bill only, never picked for an ordinary purchase.
+BILLERS = {"PTCL", "Nayatel", "StormFiber", "Wateen", "Fiberlink", "Connect Communications"}
+
 # Paid only by card or wallet, never in cash.
 ONLINE = {
     "Daraz Mart", "Pandamart", "Grocer App", "Krave Mart", "Airlift Express", "foodpanda", "Cheetay", "Bookme",

@@ -1,15 +1,21 @@
 import csv
 import io
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy import select
 
 from finai.api.deps import CurrentUser, DbSession, UserImports, UserLedger
+from finai.anomalies import alerts
 from finai.api.schemas import (
     AccountIn,
     AccountOut,
+    AnomalyOut,
+    CategoryForecastOut,
+    MonthForecastOut,
+    RecurringOut,
+    RecurringPatch,
     CategoryOut,
     CommitIn,
     CommitOut,
@@ -25,11 +31,14 @@ from finai.api.schemas import (
     UserOut,
 )
 from finai.auth import service as auth
+from finai.forecasting import project_categories, project_month
+from finai.forecasting.calendar import month_end
 from finai.ingestion.service import ImportClosed, RowEdit
 from finai.ingestion.statements import StatementError
 from finai.ingestion.types import ParsedTxn
 from finai.ledger import NotFound
 from finai.models import Category
+from finai.recurring import recurring_bills
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
@@ -245,7 +254,8 @@ def get_import(batch_id: uuid.UUID, imports: UserImports) -> ImportOut:
 
 
 @router.post("/imports/{batch_id}/commit", response_model=CommitOut, tags=["imports"])
-def commit_import(batch_id: uuid.UUID, body: CommitIn, imports: UserImports, session: DbSession) -> CommitOut:
+def commit_import(batch_id: uuid.UUID, body: CommitIn, imports: UserImports, user: CurrentUser,
+                  session: DbSession) -> CommitOut:
     edits = [RowEdit(e.index, e.include, e.category_slug, e.account_id) for e in body.edits]
     try:
         created, duplicates = imports.commit(batch_id, edits)
@@ -253,6 +263,8 @@ def commit_import(batch_id: uuid.UUID, body: CommitIn, imports: UserImports, ses
         raise _not_found(exc) from exc
     except ImportClosed as exc:
         raise HTTPException(409, str(exc)) from exc
+    if created:
+        alerts(session, user.id).refresh()  # new rows may be unusual; flag them before the list reloads
     session.commit()
     return CommitOut(created=created, duplicates=duplicates)
 
@@ -265,3 +277,78 @@ def discard_import(batch_id: uuid.UUID, imports: UserImports, session: DbSession
         raise _not_found(exc) from exc
     session.commit()
     return Response(status_code=204)
+
+
+# ---- forecasts, recurring payments, unusual activity --------------------------------
+
+FORECAST_HISTORY_DAYS = 400
+
+
+def _as_of(year: int | None, month: int | None) -> date:
+    """The last day with data for the asked month: today in the current month, the month end in the past."""
+    today = date.today()
+    if not year or not month or (year, month) == (today.year, today.month):
+        return today
+    return min(month_end(date(year, month, 1)), today)
+
+
+@router.get("/forecast/month", response_model=MonthForecastOut, tags=["insights"])
+def forecast_month(ledger: UserLedger, year: int | None = None, month: int | None = Query(default=None, ge=1, le=12)) -> MonthForecastOut:
+    as_of = _as_of(year, month)
+    start = as_of - timedelta(days=FORECAST_HISTORY_DAYS)
+    daily = {date.fromisoformat(d): float(v) for d, v in ledger.daily_spend(start, as_of).items()}
+    p = project_month(daily, as_of)
+    return MonthForecastOut(
+        year=p.year, month=p.month, spent_so_far=round(p.spent_so_far, 2), projected_total=round(p.projected_total, 2),
+        low=round(p.low, 2), high=round(p.high, 2), model=p.model,
+        days=[{"date": d.day, "actual": d.actual, "forecast": d.forecast} for d in p.days],
+    )
+
+
+@router.get("/forecast/categories", response_model=list[CategoryForecastOut], tags=["insights"])
+def forecast_categories(ledger: UserLedger, session: DbSession, year: int | None = None,
+                        month: int | None = Query(default=None, ge=1, le=12)) -> list[CategoryForecastOut]:
+    as_of = _as_of(year, month)
+    by_category = ledger.daily_spend_by_category(as_of - timedelta(days=120), as_of)
+    names = dict(session.execute(select(Category.slug, Category.name)).all())
+    out = [
+        CategoryForecastOut(slug=slug, name=names.get(slug, slug), spent_so_far=round(p.spent_so_far, 2),
+                            projected_total=round(p.projected_total, 2), low=round(p.low, 2), high=round(p.high, 2),
+                            model=p.model)
+        for slug, p in project_categories(by_category, as_of).items()
+    ]
+    return sorted((c for c in out if c.projected_total > 0), key=lambda c: c.projected_total, reverse=True)
+
+
+@router.get("/recurring", response_model=list[RecurringOut], tags=["insights"])
+def list_recurring(user: CurrentUser, session: DbSession) -> list[RecurringOut]:
+    rows = recurring_bills(session, user.id).refresh()
+    session.commit()
+    return [RecurringOut.of(r) for r in rows]
+
+
+@router.patch("/recurring/{series_id}", response_model=RecurringOut, tags=["insights"])
+def update_recurring(series_id: uuid.UUID, body: RecurringPatch, user: CurrentUser, session: DbSession) -> RecurringOut:
+    try:
+        row = recurring_bills(session, user.id).set_status(series_id, body.status)
+    except LookupError as exc:
+        raise HTTPException(404, "No such recurring payment") from exc
+    session.commit()
+    return RecurringOut.of(row)
+
+
+@router.get("/anomalies", response_model=list[AnomalyOut], tags=["insights"])
+def list_anomalies(user: CurrentUser, session: DbSession) -> list[AnomalyOut]:
+    flags = alerts(session, user.id).refresh()
+    session.commit()
+    return [AnomalyOut.of(f) for f in flags]
+
+
+@router.post("/anomalies/{flag_id}/dismiss", response_model=AnomalyOut, tags=["insights"])
+def dismiss_anomaly(flag_id: uuid.UUID, user: CurrentUser, session: DbSession) -> AnomalyOut:
+    try:
+        flag = alerts(session, user.id).dismiss(flag_id)
+    except LookupError as exc:
+        raise HTTPException(404, "No such alert") from exc
+    session.commit()
+    return AnomalyOut.of(flag)

@@ -21,3 +21,9 @@ setfit>=1.1
 datasets>=3.0,<4.5
 pandas>=2.2,<3                 # pandas 3.x window DLL is blocked
 pyarrow>=17,<26                # pyarrow 26 _csv DLL is blocked
+
+# Forecasting backtest (milestone 4). The app projects with the monthly-profile baseline and needs none of them.
+lightgbm>=4.5                  # compared in the backtest
+xgboost>=2.1                   # compared in the backtest
+statsmodels>=0.14,<0.15        # SARIMA; 0.15's _univariate DLL is blocked
+# Prophet is not listed: its Stan backend loads tbb.dll, which Smart App Control blocks.

@@ -15,7 +15,31 @@ def main(argv: list[str] | None = None) -> int:
     cat.add_argument("--out", type=Path, default=RESULTS)
     sms = sub.add_parser("sms", help="SMS round trip parse rate")
     sms.add_argument("--out", type=Path, default=RESULTS)
+    for name, text in (("forecasting", "rolling-origin backtest of the spending forecasters"),
+                       ("recurring", "recurring bill detection against PakLedger truth"),
+                       ("anomalies", "anomaly detection against PakLedger's injected anomalies")):
+        sub.add_parser(name, help=text).add_argument("--out", type=Path, default=RESULTS)
     args = parser.parse_args(argv)
+
+    if args.command == "forecasting":
+        from finai.evaluation.forecast_eval import run, write
+
+        cases, seconds, coverage = run()
+        summary = write(cases, seconds, coverage, args.out)
+        for horizon, model in summary["best"].items():
+            print(f"{horizon}: best {model}")
+        print(f"Interval coverage {summary['coverage'][0]}/{summary['coverage'][1]}; report in {args.out}")
+        return 0
+    if args.command == "recurring":
+        from finai.evaluation.recurring_eval import evaluate as evaluate_recurring
+
+        print(evaluate_recurring(args.out))
+        return 0
+    if args.command == "anomalies":
+        from finai.evaluation.anomaly_eval import evaluate as evaluate_anomalies
+
+        print(evaluate_anomalies(args.out))
+        return 0
 
     if args.command == "sms":
         from finai.evaluation.sms_eval import sms_roundtrip, write_report

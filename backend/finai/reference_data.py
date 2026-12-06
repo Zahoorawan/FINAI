@@ -85,7 +85,8 @@ MERCHANTS: list[tuple[str, str, str, list[str]]] = [
     ("QESCO", "utilities", "electricity", ["qesco"]),
     ("SNGPL", "utilities", "gas", ["sngpl", "sui northern"]),
     ("SSGC", "utilities", "gas", ["ssgc", "sui southern"]),
-    ("Water Board", "utilities", "water", ["kwsc", "wasa"]),
+    ("Water Board", "utilities", "water", ["kwsc", "kw&sc", "water board", "wasa"]),
+    ("CDA Water", "utilities", "water", ["cda water", "cda"]),
     # Mobile and internet
     ("Jazz", "mobile_internet", "telco", ["jazz load", "jazz recharge", "mobilink", "jazz postpaid"]),
     ("Zong", "mobile_internet", "telco", ["zong"]),
@@ -130,6 +131,7 @@ MERCHANTS: list[tuple[str, str, str, list[str]]] = [
     ("Abasyn University", "education", "university", ["abasyn"]),
     ("Beaconhouse", "education", "school", ["beaconhouse"]),
     ("The City School", "education", "school", ["city school"]),
+    ("Lahore Grammar School", "education", "school", ["lahore grammar", "lgs"]),
     ("Coursera", "education", "online course", ["coursera"]),
     ("Udemy", "education", "online course", ["udemy"]),
     ("LUMS", "education", "university", ["lums"]),

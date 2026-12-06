@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { api } from './api';
 import { monthRange, shiftMonth, type Month } from './format';
-import type { Account, Category, MonthSummary, MonthTotal, Transaction } from './types';
+import type { Account, Anomaly, Category, MonthForecast, MonthSummary, MonthTotal, RecurringBill, Transaction } from './types';
 
 export const useCategories = () => useQuery({ queryKey: ['categories'], queryFn: () => api<Category[]>('/categories'), staleTime: Infinity });
 
@@ -51,3 +51,15 @@ export function txnPath(f: TxnFilter) {
 
 export const useTransactions = (f: TxnFilter) =>
   useQuery({ queryKey: ['transactions', f], queryFn: () => api<Transaction[]>(txnPath(f)), placeholderData: keepPreviousData });
+
+/** Where the month's spending is heading: actual days, forecast days and an 80% interval. */
+export const useForecast = (m: Month) =>
+  useQuery({
+    queryKey: ['forecast', 'month', m.year, m.month],
+    queryFn: () => api<MonthForecast>(`/forecast/month?year=${m.year}&month=${m.month}`),
+    placeholderData: keepPreviousData,
+  });
+
+export const useRecurring = () => useQuery({ queryKey: ['recurring'], queryFn: () => api<RecurringBill[]>('/recurring') });
+
+export const useAnomalies = () => useQuery({ queryKey: ['anomalies'], queryFn: () => api<Anomaly[]>('/anomalies') });

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 import { compact, money, monthLabel, monthRange, pctChange, shiftMonth, type Month } from '@/lib/format';
-import type { MonthTotal } from '@/lib/types';
+import type { MonthForecast, MonthTotal } from '@/lib/types';
 
 const AXIS = { fontSize: 12, fill: 'var(--color-ink-3)', fontFamily: 'var(--font-mono)' };
 const SERIES_1 = 'var(--color-accent)';
@@ -44,8 +44,20 @@ export function Legend({ items }: { items: { label: string; color: string; dashe
 /**
  * Cumulative spending through the month against the month before. The
  * selected month is the series; last month is quiet context (dashed grey).
+ * With a forecast, the rest of the month continues as a dashed accent line
+ * inside a light band: the 80% interval, widening with the days still to come.
  */
-export function PaceChart({ month, daily, height = 280 }: { month: Month; daily: Record<string, string>; height?: number }) {
+export function PaceChart({
+  month,
+  daily,
+  forecast,
+  height = 280,
+}: {
+  month: Month;
+  daily: Record<string, string>;
+  forecast?: MonthForecast;
+  height?: number;
+}) {
   const prev = shiftMonth(month, -1);
   const prevName = monthLabel(prev, 'short').replace(/ \d+$/, '');
   const curName = monthLabel(month, 'short').replace(/ \d+$/, '');
@@ -56,22 +68,38 @@ export function PaceChart({ month, daily, height = 280 }: { month: Month; daily:
     const isCurrent = today.getFullYear() === month.year && today.getMonth() + 1 === month.month;
     const lastDay = isCurrent ? today.getDate() : cur.days;
     const key = (m: Month, d: number) => `${m.year}-${String(m.month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const ahead = forecast && forecast.year === month.year && forecast.month === month.month && lastDay < cur.days;
+    const path = new Map((forecast?.days ?? []).filter((f) => f.forecast != null).map((f) => [Number(f.date.slice(8)), f.forecast!]));
+    const futureDays = cur.days - lastDay;
     let a = 0;
     let b = 0;
+    let p = 0;
     const rows = [];
     for (let d = 1; d <= Math.max(cur.days, before.days); d++) {
       if (d <= before.days) b += Number(daily[key(prev, d)] ?? 0);
       if (d <= lastDay) a += Number(daily[key(month, d)] ?? 0);
-      rows.push({ day: d, current: d <= lastDay ? a : null, previous: d <= before.days ? b : null });
+      let projection: number | null = null;
+      let band: [number, number] | null = null;
+      if (ahead && d >= lastDay && d <= cur.days) {
+        if (d === lastDay) p = a;
+        else p += path.get(d) ?? 0;
+        // The month-end interval, opened up gradually: uncertainty grows with the square root of days ahead.
+        const share = Math.sqrt((d - lastDay) / futureDays);
+        projection = p;
+        band = [Math.max(a, p - (forecast!.projected_total - forecast!.low) * share), p + (forecast!.high - forecast!.projected_total) * share];
+      }
+      rows.push({ day: d, current: d <= lastDay ? a : null, previous: d <= before.days ? b : null, projection, band });
     }
     return rows;
-  }, [daily, month, prev]);
+  }, [daily, month, prev, forecast]);
+  const hasProjection = data.some((r) => r.projection != null);
 
   return (
     <div className="flex flex-col gap-3">
       <Legend
         items={[
           { label: `${curName} so far`, color: SERIES_1 },
+          ...(hasProjection ? [{ label: 'Projected, with likely range', color: SERIES_1, dashed: true }] : []),
           { label: prevName, color: CONTEXT, dashed: true },
         ]}
       />
@@ -94,29 +122,55 @@ export function PaceChart({ month, daily, height = 280 }: { month: Month; daily:
                   <TooltipBox
                     title={`Day ${label}`}
                     rows={payload
-                      .filter((p) => p.value != null)
+                      .filter((p) => p.value != null && p.dataKey !== 'band')
+                      .filter((p) => !(p.dataKey === 'projection' && p.payload.current != null))
                       .map((p) => ({
-                        label: p.dataKey === 'current' ? curName : prevName,
+                        label: p.dataKey === 'current' ? curName : p.dataKey === 'projection' ? 'Projected' : prevName,
                         value: money(Number(p.value)),
-                        color: p.dataKey === 'current' ? SERIES_1 : CONTEXT,
-                        dashed: p.dataKey === 'previous',
-                      }))}
+                        color: p.dataKey === 'previous' ? CONTEXT : SERIES_1,
+                        dashed: p.dataKey !== 'current',
+                      }))
+                      .concat(
+                        payload[0]?.payload.band && payload[0]?.payload.current == null
+                          ? [{
+                              label: 'Likely range',
+                              value: `${compact(payload[0].payload.band[0])} to ${compact(payload[0].payload.band[1])}`,
+                              color: 'transparent',
+                              dashed: false,
+                            }]
+                          : [],
+                      )}
                   />
                 ) : null
               }
             />
+            {hasProjection ? (
+              <Area dataKey="band" stroke="none" fill={SERIES_1} fillOpacity={0.08} isAnimationActive={false} activeDot={false} connectNulls={false} />
+            ) : null}
             <Line dataKey="previous" stroke={CONTEXT} strokeWidth={2} strokeDasharray="4 4" dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--color-card)' }} isAnimationActive={false} />
             <Area
               dataKey="current"
               stroke={SERIES_1}
               strokeWidth={2}
-              fill="url(#pace-fill)"
+              fill={hasProjection ? "none" : "url(#pace-fill)"}
               dot={false}
               activeDot={{ r: 5, strokeWidth: 2, stroke: 'var(--color-card)' }}
               animationDuration={700}
               animationEasing="ease-out"
               connectNulls={false}
             />
+            {hasProjection ? (
+              <Line
+                dataKey="projection"
+                stroke={SERIES_1}
+                strokeWidth={2}
+                strokeDasharray="4 4"
+                dot={false}
+                activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--color-card)' }}
+                isAnimationActive={false}
+                connectNulls={false}
+              />
+            ) : null}
           </ComposedChart>
         </ResponsiveContainer>
       </div>

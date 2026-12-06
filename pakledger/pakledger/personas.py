@@ -35,6 +35,7 @@ class Persona:
     remit_to: str | None = None
     remit: int = 0
     freq: dict[str, int] = field(default_factory=dict)  # discretionary purchases per month
+    weekly: tuple[tuple[str, int, int, str], ...] = ()  # merchant, amount, weekday (0 = Monday), account
 
 
 SALARIED = Persona(
@@ -57,6 +58,7 @@ SALARIED = Persona(
     own_transfer=30_000,
     remit_to="AMMI",
     remit=15_000,
+    weekly=(("Kausar Dairy", 1_500, 6, "cash"),),
     freq={"groceries": 14, "dining": 12, "transport": 16, "health": 2, "clothing": 2, "household": 1,
           "entertainment": 2, "personal_care": 2, "mobile_internet": 3, "education": 1},
 )
@@ -81,6 +83,7 @@ STUDENT = Persona(
     disco="IESCO",
     gas="SNGPL",
     subscriptions=(("Spotify", "SPOTIFY PK", 299, 9),),
+    weekly=(("Metro Bus", 500, 0, "wallet"),),
     freq={"groceries": 8, "dining": 22, "transport": 18, "health": 1, "clothing": 1, "household": 1,
           "entertainment": 2, "personal_care": 2, "mobile_internet": 4, "education": 2},
 )
@@ -110,6 +113,7 @@ FAMILY = Persona(
     own_transfer=15_000,
     remit_to="NANI",
     remit=5_000,
+    weekly=(("Gujjar Milk Shop", 2_100, 6, "cash"),),
     freq={"groceries": 20, "dining": 5, "transport": 10, "health": 3, "clothing": 3, "household": 2,
           "entertainment": 1, "personal_care": 3, "mobile_internet": 4, "education": 2},
 )
@@ -139,6 +143,7 @@ FREELANCER = Persona(
     own_transfer=40_000,
     remit_to="ABBU",
     remit=25_000,
+    weekly=(("Fresh Basket", 3_500, 5, "wallet"),),
     freq={"groceries": 12, "dining": 14, "transport": 14, "health": 2, "clothing": 2, "household": 1,
           "entertainment": 2, "personal_care": 2, "mobile_internet": 2, "education": 1},
 )

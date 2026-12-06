@@ -9,17 +9,20 @@ direction/channel rule. Merchants outside the directory (the long tail of kiryan
 karahi houses, medical stores) fell to keywords or to "Other". The report plans a trained text
 model, compared against a keyword baseline, SetFit and a zero-shot LLM.
 
-We scored them on PakLedger v2 (four personas, 16,749 labelled transactions) with a
+We scored them on PakLedger v2 (four personas, 16,811 labelled transactions) with a
 leave-merchants-out split, so every test merchant is new to the model (`docs/results/categoriser.md`):
 
 | Model | Accuracy | Macro-F1 |
 | --- | ---: | ---: |
-| Keyword + rule | 29.8% | 46.2% |
-| Merchant directory + keyword + rule (milestone 1) | 64.9% | 67.9% |
-| TF-IDF + LR (12,256 rows) | 67.3% | 70.6% |
-| TF-IDF + LR, 16-shot | 47.9% | 62.0% |
-| SetFit MiniLM-L12, 16-shot | 51.6% | 64.9% |
-| Full pipeline with TF-IDF + LR | **81.4%** | **83.5%** |
+| Keyword + rule | 28.9% | 42.7% |
+| Merchant directory + keyword + rule (milestone 1) | 63.5% | 71.3% |
+| TF-IDF + LR (12,182 rows) | 64.2% | 61.4% |
+| TF-IDF + LR, 16-shot | 42.9% | 56.5% |
+| SetFit MiniLM-L12, 16-shot | 46.6% | 48.8% |
+| Full pipeline with TF-IDF + LR | **77.1%** | **83.1%** |
+
+Numbers are from the run after milestone 4's generator changes (bill floors, weekly habits,
+price rises); the first run, on the earlier generator, gave the same order (full pipeline 81.4%).
 
 ## Decision
 

@@ -78,6 +78,11 @@ class Categoriser:
     def has_model(self) -> bool:
         return self._model is not None
 
+    def merchant_name(self, merchant_raw: str | None) -> str | None:
+        """The directory's canonical name for a merchant string, if it is a known merchant."""
+        found = self._match_merchant(merchant_raw)
+        return found[1] if found else None
+
     def category_id(self, slug: str) -> uuid.UUID:
         return self._category_ids[slug]
 

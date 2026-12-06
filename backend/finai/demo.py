@@ -12,11 +12,13 @@ from pakledger.generator import DEFAULT_PERSONA, Generator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from finai.anomalies import alerts
 from finai.auth.service import register
 from finai.categorisation import app_categoriser
 from finai.ingestion.types import ParsedTxn
 from finai.ledger import Ledger, Prepared
 from finai.models import User
+from finai.recurring import recurring_bills
 
 DEMO_EMAIL = "test@gmail.com"
 DEMO_PASSWORD = "12345678"
@@ -67,4 +69,7 @@ def seed_demo(session: Session, today: date | None = None, months: int = 6, seed
             items.append(Prepared(txn, accounts[e.account], cat.category_slug, cat.source, cat.merchant_id, None, False,
                                   cat.confidence))
         created += len(ledger.save(items, source)[0])
+    # so the first page load already shows bills and unusual activity
+    recurring_bills(session, user.id).refresh(today)
+    alerts(session, user.id).refresh(today)
     return created

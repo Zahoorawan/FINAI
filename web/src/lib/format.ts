@@ -79,3 +79,19 @@ export function decidedBy(source: string | null, confidence: number | null, merc
       return null;
   }
 }
+
+/** Whole days from today to an ISO date (negative when it has passed). */
+export function daysUntil(value: string): number {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((new Date(`${value}T00:00:00`).getTime() - today.getTime()) / 86_400_000);
+}
+
+/** "Today", "Tomorrow", "In 5 days", "2 days late". */
+export function dueLabel(value: string): string {
+  const n = daysUntil(value);
+  if (n === 0) return 'Today';
+  if (n === 1) return 'Tomorrow';
+  if (n > 1) return `In ${n} days`;
+  return n === -1 ? '1 day late' : `${-n} days late`;
+}

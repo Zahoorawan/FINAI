@@ -15,14 +15,25 @@ from datetime import date, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from pakledger.calibration import GROUP_OF, group_targets
-from pakledger.merchants import BY_NAME, Merchant, in_category
+from pakledger.merchants import BILLERS, BY_NAME, Merchant, in_category
 from pakledger.personas import DEFAULT_PERSONA, Persona
 from pakledger.text import describe, note_for, person_name
 
 # Islamic calendar dates as observed in Pakistan (approximate, +-1 day by moon sighting).
-RAMADAN = [(date(2025, 3, 2), date(2025, 3, 30)), (date(2026, 2, 19), date(2026, 3, 20)), (date(2027, 2, 8), date(2027, 3, 9))]
-EID_UL_FITR = [date(2025, 3, 31), date(2026, 3, 21), date(2027, 3, 10)]
-EID_UL_ADHA = [date(2025, 6, 7), date(2026, 5, 27), date(2027, 5, 17)]
+RAMADAN = [
+    (date(2024, 3, 12), date(2024, 4, 9)),
+    (date(2025, 3, 2), date(2025, 3, 30)),
+    (date(2026, 2, 19), date(2026, 3, 20)),
+    (date(2027, 2, 8), date(2027, 3, 9)),
+    (date(2028, 1, 28), date(2028, 2, 26)),
+]
+EID_UL_FITR = [date(2024, 4, 10), date(2025, 3, 31), date(2026, 3, 21), date(2027, 3, 10), date(2028, 2, 27)]
+EID_UL_ADHA = [date(2024, 6, 17), date(2025, 6, 7), date(2026, 5, 27), date(2027, 5, 17), date(2028, 5, 5)]
+
+# Subscriptions and internet bills go up from this date (the price changes the recurring
+# detector should flag).
+PRICE_RISE = date(2025, 7, 1)
+PRICE_RISE_FACTOR = Decimal("1.15")
 
 __all__ = ["DEFAULT_PERSONA", "Event", "Generator", "Persona", "RAMADAN", "EID_UL_FITR", "EID_UL_ADHA"]
 
@@ -51,6 +62,10 @@ class Event:
 
 _SOURCE = {"bank": "csv", "wallet": "sms", "cash": "manual"}
 
+# Smallest typical purchase per category (PKR): fewer, larger purchases when a budget is thin.
+_FLOOR = {"groceries": 250, "dining": 250, "transport": 200, "health": 300, "clothing": 1_200, "household": 400,
+          "entertainment": 400, "personal_care": 300, "mobile_internet": 150, "education": 300}
+
 
 def _in(d: date, spans: list[tuple[date, date]]) -> bool:
     return any(a <= d <= b for a, b in spans)
@@ -70,11 +85,12 @@ class Generator:
         self.p = persona
         self.rng = random.Random(f"{persona.key}:{seed}")
         targets = group_targets(persona.tilt)
+        self._weekly_text: dict[str, tuple[str, str]] = {}
         self._targets = targets
         # Each persona has favourite merchants: a fixed shuffled order with Zipf-like weights.
         self._favourites: dict[str, tuple[list[Merchant], list[float]]] = {}
         for category in sorted(set(GROUP_OF) | {"charity"}):
-            pool = in_category(category, persona.city)
+            pool = [m for m in in_category(category, persona.city) if m.name not in BILLERS]
             self.rng.shuffle(pool)
             self._favourites[category] = (pool, [1 / (i + 1) ** 0.9 for i in range(len(pool))])
 
@@ -202,14 +218,36 @@ class Generator:
         return self._ev(account, d, desc, amount, "debit", "bill", merchant.category, is_recurring=True,
                         merchant=merchant.name, payee=payee)
 
+    def _price(self, amount: int, d: date) -> tuple[Decimal, list[str]]:
+        """Fixed prices rise once on PRICE_RISE; the first higher payment is tagged."""
+        if d < PRICE_RISE:
+            return Decimal(amount), []
+        tags = ["price_change"] if d < PRICE_RISE + timedelta(days=31) else []
+        return (Decimal(amount) * PRICE_RISE_FACTOR).quantize(Decimal(1)), tags
+
     def _fixed(self, days: list[date]) -> list[Event]:
         p, r = self.p, self.rng
         out: list[Event] = []
         if p.isp:
-            out.append(self._bill(BY_NAME[p.isp], Decimal(p.isp_bill), days[5]))
-        for name, descriptor, amount, day in p.subscriptions:
-            out.append(self._ev("bank", days[min(day, len(days)) - 1], f"{descriptor} ECOM", f"{amount}.00", "debit", "card",
-                                "subscriptions", t=self._t(0, 6), is_recurring=True, merchant=name, payee=descriptor))
+            amount, tags = self._price(p.isp_bill, days[5])
+            bill = self._bill(BY_NAME[p.isp], amount, days[5])
+            bill.tags = tags
+            out.append(bill)
+        for name, descriptor, base, day in p.subscriptions:
+            d = days[min(day, len(days)) - 1]
+            amount, tags = self._price(base, d)
+            out.append(self._ev("bank", d, f"{descriptor} ECOM", f"{amount}.00", "debit", "card", "subscriptions",
+                                t=self._t(0, 6), is_recurring=True, merchant=name, payee=descriptor, tags=tags))
+        for name, amount, weekday, account in p.weekly:
+            merchant = BY_NAME[name]
+            channel = {"bank": "card", "wallet": "wallet", "cash": "cash"}[account]
+            if name not in self._weekly_text:  # a habit reads the same every week
+                desc, payee = describe(r, merchant, channel, account, p)
+                self._weekly_text[name] = (merchant.name if account == "cash" else desc, payee)
+            desc, payee = self._weekly_text[name]
+            for d in (d for d in days if d.weekday() == weekday):
+                out.append(self._ev(account, d, desc, amount, "debit", channel, merchant.category, t=self._t(8, 11),
+                                    is_recurring=True, merchant=merchant.name, payee=payee))
         edu = p.monthly_spend * self._targets["education"] / 100
         if p.kind == "family":
             school = BY_NAME["Beaconhouse" if p.city != "LHR" else "Lahore Grammar School"]
@@ -233,6 +271,7 @@ class Generator:
         if budget <= 50 or n <= 0 or not self._favourites[category][0]:
             return []
         n = max(1, int(round(n * r.uniform(0.75, 1.25))))
+        n = max(1, min(n, int(budget // _FLOOR.get(category, 150))))  # no 40-rupee fuel stops
         weights = [r.lognormvariate(0, 0.6) for _ in range(n)]
         total_w = sum(weights)
         out = []
@@ -323,16 +362,33 @@ class Generator:
         return out
 
     def _anomalies(self, events: list[Event]) -> list[Event]:
-        """About 1% injected anomalies with known types."""
+        """About 1% injected anomalies of four known types (the `anomaly` field)."""
         r = self.rng
-        card = [e for e in events if e.channel == "card" and e.category in ("dining", "groceries")]
         out: list[Event] = []
-        for e in r.sample(card, k=max(1, len(card) // 120)) if card else []:
-            out.append(Event(e.account, e.txn_date, e.txn_time, e.description, e.amount, "debit", "card", e.category,
-                             anomaly="duplicate_charge", merchant=e.merchant, payee=e.payee))
         days = sorted({e.txn_date for e in events})
-        if days:
-            d = r.choice(days[len(days) // 2 :])
-            out.append(Event("bank", d, time(2, 47), "POS PURCHASE ELECTRO HUB INTL", Decimal("68450.00"), "debit", "card",
-                             "household", anomaly="large_new_merchant_odd_hour", payee="ELECTRO HUB INTL"))
+        if not days:
+            return out
+        per_year = max(1, round(len(days) / 365 * 2))
+        card = [e for e in events if e.channel == "card" and e.category in ("dining", "groceries")]
+        for e in r.sample(card, k=max(1, len(card) // 120)) if card else []:
+            later = time(min(23, e.txn_time.hour), min(59, e.txn_time.minute + r.randint(0, 3))) if e.txn_time else None
+            out.append(Event(e.account, e.txn_date, later, e.description, e.amount, "debit", "card", e.category,
+                             anomaly="duplicate_charge", merchant=e.merchant, payee=e.payee))
+        shops = [("ELECTRO HUB INTL", "household", 68_450), ("GOLD SOUK JEWELLERS", "clothing", 142_000),
+                 ("MEGA TECH MOBILES", "household", 89_999), ("ROYAL CARPETS", "household", 54_300)]
+        for _ in range(per_year):
+            name, category, amount = r.choice(shops)
+            out.append(Event("bank", r.choice(days[len(days) // 3 :]), time(r.randint(1, 4), r.randint(0, 59)),
+                             f"POS PURCHASE {name}", self._paise(Decimal(amount)), "debit", "card", category,
+                             anomaly="large_new_merchant_odd_hour", payee=name))
+        known = [e for e in events if e.channel == "card" and e.category in ("groceries", "dining", "clothing")]
+        for e in r.sample(known, k=min(len(known), per_year + 1)):
+            out.append(Event(e.account, r.choice(days), self._t(10, 21), e.description,
+                             self._paise(Decimal(int(e.amount * r.randint(6, 10)))), "debit", "card", e.category,
+                             anomaly="large_at_known_merchant", merchant=e.merchant, payee=e.payee))
+        for _ in range(per_year):
+            desc = r.choice(["AMZN MKTP US*2K4LP0", "PAYPAL *DIGITALSVC", "GOOGLE *TEMPORARY HOLD", "STEAMGAMES.COM 4259"])
+            out.append(Event("bank", r.choice(days), time(r.randint(2, 4), r.randint(0, 59)), desc,
+                             Decimal(f"{r.randint(900, 4_500)}.{r.randint(0, 99):02d}"), "debit", "card", "other",
+                             anomaly="foreign_charge_odd_hour", payee=desc))
         return out

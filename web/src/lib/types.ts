@@ -41,6 +41,8 @@ export interface Transaction {
   category_source: string | null;
   category_confidence: number | null;
   created_via: string;
+  /** Why the payment looks unusual, while the alert is open. */
+  anomaly: string | null;
 }
 
 export interface ParsedTxn {
@@ -107,4 +109,49 @@ export interface MonthTotal {
   month: string;
   spent: string;
   income: string;
+}
+
+export interface ForecastDay {
+  date: string;
+  actual: number | null;
+  forecast: number | null;
+}
+
+export interface MonthForecast {
+  year: number;
+  month: number;
+  spent_so_far: number;
+  projected_total: number;
+  /** 80% interval for the month-end total */
+  low: number;
+  high: number;
+  model: string;
+  days: ForecastDay[];
+}
+
+export interface RecurringBill {
+  id: string;
+  label: string;
+  direction: Direction;
+  interval: 'weekly' | 'monthly' | 'yearly';
+  category_slug: string | null;
+  category_name: string | null;
+  expected_amount: string;
+  monthly_amount: string;
+  amount_varies: boolean;
+  last_date: string;
+  last_amount: string;
+  next_due: string;
+  previous_amount: string | null;
+  price_changed_on: string | null;
+  occurrences: number;
+  status: 'suggested' | 'confirmed' | 'dismissed';
+}
+
+export interface Anomaly {
+  id: string;
+  reason: string;
+  detail: string;
+  score: number;
+  transaction: Transaction;
 }

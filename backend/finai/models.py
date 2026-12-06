@@ -9,6 +9,7 @@ from datetime import date, datetime, time
 from decimal import Decimal
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -192,3 +193,59 @@ class Transaction(Base):
     category: Mapped[Category] = relationship(lazy="joined")
     account: Mapped[Account] = relationship(lazy="joined")
     merchant: Mapped[Merchant | None] = relationship(lazy="joined")
+    flag: Mapped["AnomalyFlag | None"] = relationship("AnomalyFlag", lazy="joined", viewonly=True, uselist=False)
+
+
+class RecurringSeries(Base):
+    """A repeating payment found in a user's ledger: rent, a bill, a subscription, salary."""
+
+    __tablename__ = "recurring_series"
+    __table_args__ = (
+        UniqueConstraint("user_id", "key", "direction", "interval"),
+        CheckConstraint("interval in ('weekly','monthly','yearly')"),
+        CheckConstraint("status in ('suggested','confirmed','dismissed')"),
+        CheckConstraint("direction in ('debit','credit')"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _user_fk()
+    key: Mapped[str] = mapped_column(Text)
+    direction: Mapped[str] = mapped_column(String(6))
+    interval: Mapped[str] = mapped_column(String(8))
+    label: Mapped[str] = mapped_column(Text)
+    merchant_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("merchants.id", ondelete="SET NULL"))
+    category_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"))
+    expected_amount: Mapped[Decimal] = mapped_column(Money)
+    amount_varies: Mapped[bool] = mapped_column(Boolean, default=False)
+    last_date: Mapped[date] = mapped_column(Date)
+    last_amount: Mapped[Decimal] = mapped_column(Money)
+    next_due: Mapped[date] = mapped_column(Date)
+    previous_amount: Mapped[Decimal | None] = mapped_column(Money)  # before the latest price change
+    price_changed_on: Mapped[date | None] = mapped_column(Date)
+    occurrences: Mapped[int]
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    status: Mapped[str] = mapped_column(String(10), default="suggested")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    category: Mapped[Category | None] = relationship(lazy="joined")
+    merchant: Mapped[Merchant | None] = relationship(lazy="joined")
+
+
+class AnomalyFlag(Base):
+    """A transaction that looks wrong, with the reason shown to the user."""
+
+    __tablename__ = "anomaly_flags"
+    __table_args__ = (CheckConstraint("status in ('open','dismissed')"),)
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _user_fk()
+    transaction_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("transactions.id", ondelete="CASCADE"), unique=True
+    )
+    reason: Mapped[str] = mapped_column(String(24))
+    detail: Mapped[str] = mapped_column(Text)
+    score: Mapped[float] = mapped_column(REAL)
+    status: Mapped[str] = mapped_column(String(10), default="open")
+    created_at: Mapped[datetime] = _created()
+
+    transaction: Mapped[Transaction] = relationship(lazy="joined", foreign_keys=[transaction_id])

@@ -296,6 +296,25 @@ class Ledger:
         ).all()
         return {d.isoformat(): str(total) for d, total in rows}
 
+    def daily_spend_by_category(self, start: date, end: date) -> dict[str, dict[date, float]]:
+        """Expense per category per day between two dates (inclusive), for category forecasts."""
+        rows = self._session.execute(
+            select(Category.slug, Transaction.txn_date, func.sum(Transaction.amount))
+            .join(Category, Transaction.category_id == Category.id)
+            .where(
+                Transaction.user_id == self._user_id,
+                Transaction.direction == "debit",
+                Category.kind == "expense",
+                Transaction.txn_date >= start,
+                Transaction.txn_date <= end,
+            )
+            .group_by(Category.slug, Transaction.txn_date)
+        ).all()
+        out: dict[str, dict[date, float]] = {}
+        for slug, d, total in rows:
+            out.setdefault(slug, {})[d] = float(total)
+        return out
+
     def monthly_totals(self, months: int) -> list[dict]:
         """Spending and income for the last N months, oldest first."""
         month = func.date_trunc("month", Transaction.txn_date)
