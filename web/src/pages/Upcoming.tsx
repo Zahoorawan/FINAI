@@ -1,4 +1,4 @@
-import { Goal, MessageCircle, Wallet, type LucideIcon } from 'lucide-react';
+import { MessageCircle, type LucideIcon } from 'lucide-react';
 
 import { PageHeader } from '@/components/ui';
 
@@ -10,26 +10,6 @@ interface Plan {
 }
 
 export const UPCOMING = {
-  budgets: {
-    title: 'Budgets',
-    description: 'Monthly limits per category, with a warning before you run out, not after.',
-    icon: Wallet,
-    points: [
-      'Set a limit for any category, or start from last month’s spending',
-      'Pace tracking: are you ahead of where you should be on this day of the month?',
-      'An early warning when the forecast says a budget will be overspent',
-    ],
-  },
-  goals: {
-    title: 'Goals',
-    description: 'Save towards something specific and see what changes would get you there sooner.',
-    icon: Goal,
-    points: [
-      'Target amount and date, with progress from your real surplus',
-      'What-if: “if I spend 5,000 less on food, when do I reach it?”',
-      'Monthly amount needed, recalculated as your income changes',
-    ],
-  },
   assistant: {
     title: 'Assistant',
     description: 'Ask about your money in plain English or Urdu, by text or live voice.',

@@ -17,7 +17,8 @@ def main(argv: list[str] | None = None) -> int:
     sms.add_argument("--out", type=Path, default=RESULTS)
     for name, text in (("forecasting", "rolling-origin backtest of the spending forecasters"),
                        ("recurring", "recurring bill detection against PakLedger truth"),
-                       ("anomalies", "anomaly detection against PakLedger's injected anomalies")):
+                       ("anomalies", "anomaly detection against PakLedger's injected anomalies"),
+                       ("budgets", "budget early warning: lead time and false alarms")):
         sub.add_parser(name, help=text).add_argument("--out", type=Path, default=RESULTS)
     args = parser.parse_args(argv)
 
@@ -34,6 +35,11 @@ def main(argv: list[str] | None = None) -> int:
         from finai.evaluation.recurring_eval import evaluate as evaluate_recurring
 
         print(evaluate_recurring(args.out))
+        return 0
+    if args.command == "budgets":
+        from finai.evaluation.budget_eval import evaluate as evaluate_budgets
+
+        print(evaluate_budgets(args.out))
         return 0
     if args.command == "anomalies":
         from finai.evaluation.anomaly_eval import evaluate as evaluate_anomalies

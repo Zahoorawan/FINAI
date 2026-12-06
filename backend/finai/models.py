@@ -14,6 +14,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Numeric,
     REAL,
     String,
@@ -21,6 +22,7 @@ from sqlalchemy import (
     Time,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import CITEXT, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -249,3 +251,60 @@ class AnomalyFlag(Base):
     created_at: Mapped[datetime] = _created()
 
     transaction: Mapped[Transaction] = relationship(lazy="joined", foreign_keys=[transaction_id])
+
+
+class Budget(Base):
+    """A monthly spending limit for one expense category, or for all spending when category_id is null."""
+
+    __tablename__ = "budgets"
+    __table_args__ = (
+        CheckConstraint("monthly_limit > 0"),
+        Index("uq_budgets_user_category", "user_id", "category_id", unique=True,
+              postgresql_where=text("category_id IS NOT NULL")),
+        Index("uq_budgets_user_overall", "user_id", unique=True, postgresql_where=text("category_id IS NULL")),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _user_fk()
+    category_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"))
+    monthly_limit: Mapped[Decimal] = mapped_column(Money)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    category: Mapped[Category | None] = relationship(lazy="joined")
+
+
+class Goal(Base):
+    """Something the user is saving towards."""
+
+    __tablename__ = "goals"
+    __table_args__ = (CheckConstraint("target_amount > 0"), CheckConstraint("starting_amount >= 0"))
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _user_fk()
+    name: Mapped[str] = mapped_column(Text)
+    target_amount: Mapped[Decimal] = mapped_column(Money)
+    target_date: Mapped[date] = mapped_column(Date)
+    starting_amount: Mapped[Decimal] = mapped_column(Money, default=Decimal(0))
+    created_at: Mapped[datetime] = _created()
+
+    contributions: Mapped[list["GoalContribution"]] = relationship(
+        lazy="selectin", cascade="all, delete-orphan", order_by="GoalContribution.contributed_on"
+    )
+
+
+class GoalContribution(Base):
+    """Money put towards a goal: typed in, or a transfer to a savings account picked from the ledger."""
+
+    __tablename__ = "goal_contributions"
+    __table_args__ = (CheckConstraint("amount > 0"),)
+
+    id: Mapped[uuid.UUID] = _pk()
+    goal_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("goals.id", ondelete="CASCADE"), index=True)
+    amount: Mapped[Decimal] = mapped_column(Money)
+    contributed_on: Mapped[date] = mapped_column(Date)
+    note: Mapped[str | None] = mapped_column(Text)
+    transaction_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("transactions.id", ondelete="SET NULL"), unique=True
+    )
+    created_at: Mapped[datetime] = _created()

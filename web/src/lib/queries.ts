@@ -2,7 +2,19 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { api } from './api';
 import { monthRange, shiftMonth, type Month } from './format';
-import type { Account, Anomaly, Category, MonthForecast, MonthSummary, MonthTotal, RecurringBill, Transaction } from './types';
+import type {
+  Account,
+  Anomaly,
+  BudgetStatus,
+  Category,
+  Goal,
+  MonthForecast,
+  MonthSummary,
+  MonthTotal,
+  RecurringBill,
+  Savings,
+  Transaction,
+} from './types';
 
 export const useCategories = () => useQuery({ queryKey: ['categories'], queryFn: () => api<Category[]>('/categories'), staleTime: Infinity });
 
@@ -63,3 +75,9 @@ export const useForecast = (m: Month) =>
 export const useRecurring = () => useQuery({ queryKey: ['recurring'], queryFn: () => api<RecurringBill[]>('/recurring') });
 
 export const useAnomalies = () => useQuery({ queryKey: ['anomalies'], queryFn: () => api<Anomaly[]>('/anomalies') });
+
+export const useBudgetStatus = () => useQuery({ queryKey: ['budgets', 'status'], queryFn: () => api<BudgetStatus[]>('/budgets/status') });
+
+export const useGoals = () => useQuery({ queryKey: ['goals'], queryFn: () => api<Goal[]>('/goals') });
+
+export const useSavings = () => useQuery({ queryKey: ['goals', 'savings'], queryFn: () => api<Savings>('/goals/savings') });

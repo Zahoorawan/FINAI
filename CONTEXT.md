@@ -20,3 +20,9 @@ Words the code and the report use with one meaning each.
 - **Backtest (rolling origin)**: fit on the days before an origin date, forecast the days after, repeat for several origins. Scored by MAE, RMSE, sMAPE and **MASE** (error relative to a simple reference; below 1 beats it).
 - **Recurring series**: payments to the same payee at a regular interval (weekly, monthly, yearly). Has a **next due** date, an expected amount and any **price change**. Starts as `suggested`; the user can `confirm` or `dismiss` it.
 - **Anomaly flag**: an unusual debit with a **reason** (duplicate, large_for_merchant, new_merchant, large_for_category, odd_hour) and a sentence for the user. `open` until the user dismisses it.
+- **Budget**: a monthly limit for one expense category, or for all spending. Its **state** is `on_track`, `watch`, `likely_over` (the early warning) or `over`.
+- **Pace marker**: where spending would be today to land on a budget's limit, following how that category usually spreads over the month.
+- **Chance of going over**: the share of the last six months in which spending after this day of the month would take this month over the limit.
+- **Goal**: a target amount by a target date. **Saved** is its starting amount plus **contributions** (typed in, or a transfer picked from the ledger).
+- **Monthly surplus**: average income minus spending over the last three complete months; transfers between own accounts are neither. Goals that still need money share it equally.
+- **What-if scenario**: a change to monthly saving (cut a category by an amount, or save an extra amount) and the completion date it gives, next to saving as now.

@@ -155,3 +155,79 @@ export interface Anomaly {
   score: number;
   transaction: Transaction;
 }
+
+export type BudgetState = 'on_track' | 'watch' | 'likely_over' | 'over';
+
+export interface Budget {
+  id: string;
+  /** null: a limit for all spending */
+  category_slug: string | null;
+  category_name: string;
+  monthly_limit: string;
+}
+
+export interface BudgetStatus extends Budget {
+  state: BudgetState;
+  spent: number;
+  /** where spending usually is by today, as a share of the limit, in rupees */
+  expected_by_today: number;
+  projected: number;
+  low: number;
+  high: number;
+  /** share of recent months whose rest-of-month spending would take this one over */
+  chance_over: number;
+  left_per_day: number;
+  days_left: number;
+}
+
+export interface BudgetSuggestion {
+  category_slug: string;
+  category_name: string;
+  monthly_limit: number;
+  last_months: number[];
+  already_set: boolean;
+}
+
+export interface GoalContribution {
+  id: string;
+  amount: string;
+  contributed_on: string;
+  note: string | null;
+  transaction_id: string | null;
+}
+
+export interface Goal {
+  id: string;
+  name: string;
+  target_amount: string;
+  target_date: string;
+  starting_amount: string;
+  saved: number;
+  remaining: number;
+  /** this goal's share of the monthly surplus */
+  monthly_saving: number;
+  projected_date: string | null;
+  needed_per_month: number;
+  on_track: boolean;
+  contributions: GoalContribution[];
+}
+
+export interface Savings {
+  monthly_surplus: number;
+  months_used: number;
+  categories: { slug: string; name: string; monthly: number }[];
+}
+
+export interface ScenarioResult {
+  label: string;
+  added_per_month: number;
+  monthly_saving: number;
+  completion: string | null;
+  days_sooner: number | null;
+  on_track: boolean;
+}
+
+export interface WhatIf {
+  goal: Goal;
+  scenarios: ScenarioResult[];
+}

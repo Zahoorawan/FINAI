@@ -11,7 +11,7 @@ import { TxnTable } from '@/components/TxnTable';
 import { Button, cx, PageHeader, Skeleton } from '@/components/ui';
 import { ApiError, post } from '@/lib/api';
 import { daysUntil, dueLabel, money, monthLabel, monthRange, pctChange, shiftMonth, shortDate, thisMonth } from '@/lib/format';
-import { useAnomalies, useDaily, useForecast, useMonths, useMonthSummary, useRecurring, useTransactions } from '@/lib/queries';
+import { useAnomalies, useBudgetStatus, useDaily, useForecast, useMonths, useMonthSummary, useRecurring, useTransactions } from '@/lib/queries';
 import type { Anomaly } from '@/lib/types';
 
 let introPlayed = false;
@@ -59,6 +59,8 @@ export default function Overview() {
         description={isCurrent ? `${monthLabel(month)}, day ${daysElapsed} of ${range.days}` : monthLabel(month)}
         actions={<MonthSwitcher />}
       />
+
+      {isCurrent ? <BudgetsAtRisk /> : null}
 
       <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="This month in numbers">
         <Stat i={0} intro={intro} label="Spent" value={spent} loading={!s}>
@@ -143,6 +145,36 @@ export default function Overview() {
         </Panel>
       </section>
     </div>
+  );
+}
+
+function BudgetsAtRisk() {
+  const status = useBudgetStatus();
+  const risky = (status.data ?? []).filter((b) => b.state === 'likely_over' || b.state === 'over');
+  if (!risky.length) return null;
+  const first = risky[0];
+  return (
+    <Link
+      to="/budgets"
+      className="group flex items-center gap-3 rounded-xl bg-warning-soft px-4 py-3 text-[14px] text-ink transition-colors duration-150 hover:bg-[rgb(154_103_0/0.14)]"
+    >
+      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
+      <span className="flex-1">
+        {risky.length === 1 ? (
+          <>
+            {first.category_name} is {first.state === 'over' ? 'over' : 'likely to go over'} its <span className="num">{money(first.monthly_limit)}</span>{' '}
+            budget{first.state === 'over' ? '' : <>, heading for <span className="num">{money(first.projected)}</span></>}.
+          </>
+        ) : (
+          <>
+            {risky.length} budgets at risk: {risky.map((b) => b.category_name).join(', ')}.
+          </>
+        )}
+      </span>
+      <span className="flex items-center gap-1 text-[13px] text-ink-2 group-hover:text-ink">
+        Budgets <ArrowRight size={14} />
+      </span>
+    </Link>
   );
 }
 

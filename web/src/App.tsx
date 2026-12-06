@@ -4,6 +4,8 @@ import { Shell } from './components/Shell';
 import { Spinner } from './components/ui';
 import { useAuth } from './lib/auth';
 import Bills from './pages/Bills';
+import Budgets from './pages/Budgets';
+import Goals from './pages/Goals';
 import ImportReview from './pages/ImportReview';
 import Overview from './pages/Overview';
 import SignIn from './pages/SignIn';
@@ -36,6 +38,8 @@ export default function App() {
         <Route path="transactions" element={<Transactions />} />
         <Route path="imports/:id" element={<ImportReview />} />
         <Route path="recurring" element={<Bills />} />
+        <Route path="budgets" element={<Budgets />} />
+        <Route path="goals" element={<Goals />} />
         {Object.keys(UPCOMING).map((key) => (
           <Route key={key} path={key} element={<Upcoming page={key as keyof typeof UPCOMING} />} />
         ))}

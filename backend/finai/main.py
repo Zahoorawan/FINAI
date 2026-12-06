@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from finai.api import plans
 from finai.api.routes import router
 from finai.config import get_settings
 
@@ -15,6 +16,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     app.include_router(router, prefix="/api")
+    app.include_router(plans.router, prefix="/api")
 
     @app.get("/api/health", tags=["meta"])
     def health() -> dict:

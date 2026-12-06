@@ -6,7 +6,8 @@ Creates (or recreates) test@gmail.com / 12345678 with about six months of a
 synthetic Islamabad salaried persona's transactions. Never run in production.
 """
 
-from datetime import date
+from datetime import date, timedelta
+from decimal import Decimal
 
 from pakledger.generator import DEFAULT_PERSONA, Generator
 from sqlalchemy import select
@@ -14,7 +15,9 @@ from sqlalchemy.orm import Session
 
 from finai.anomalies import alerts
 from finai.auth.service import register
+from finai.budgets import budgets
 from finai.categorisation import app_categoriser
+from finai.goals import goals
 from finai.ingestion.types import ParsedTxn
 from finai.ledger import Ledger, Prepared
 from finai.models import User
@@ -72,4 +75,35 @@ def seed_demo(session: Session, today: date | None = None, months: int = 6, seed
     # so the first page load already shows bills and unusual activity
     recurring_bills(session, user.id).refresh(today)
     alerts(session, user.id).refresh(today)
+    _plans(session, user.id, today)
     return created
+
+
+def _plans(session: Session, user_id, today: date) -> None:
+    """A few budgets from the suggestions, one of them tight enough to be likely over, and two goals."""
+    store = budgets(session, user_id)
+    for s in store.suggest(today)[:6]:
+        store.set(s.category_slug, Decimal(s.monthly_limit))
+    # Tighten one everyday category so the demo shows an early warning: the highest round limit,
+    # above what is already spent, that the warning reads as likely to be passed.
+    fixed = {"rent", "family", "utilities", "education", "charity"}
+    for status in sorted(store.status(today), key=lambda s: -s.assessment.spent):
+        b, a = status.budget, status.assessment
+        if b.category is None or b.category.slug in fixed or a.spent < 1_000:
+            continue
+        original = b.monthly_limit
+        tight = [Decimal(v) for v in range(int(a.spent // 500 + 1) * 500, int(original), 500)]
+        for limit in reversed(tight):
+            store.update(b.id, limit)
+            if next(s for s in store.status(today) if s.budget.id == b.id).assessment.state == "likely_over":
+                break
+        else:
+            store.update(b.id, original)
+            continue
+        break
+
+    plans = goals(session, user_id)
+    umrah = plans.create("Umrah for Ammi", Decimal(450_000), today + timedelta(days=400), Decimal(80_000))
+    for back in (60, 30):
+        plans.contribute(umrah.id, Decimal(15_000), today - timedelta(days=back), "Saved from salary")
+    plans.create("Emergency fund", Decimal(300_000), today + timedelta(days=210), Decimal(120_000))
