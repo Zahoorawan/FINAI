@@ -1,26 +1,8 @@
-import { MessageCircle, type LucideIcon } from 'lucide-react';
 
 import { PageHeader } from '@/components/ui';
 
-interface Plan {
-  title: string;
-  description: string;
-  icon: LucideIcon;
-  points: string[];
-}
+import { UPCOMING, type Plan } from './upcoming-plans';
 
-export const UPCOMING = {
-  assistant: {
-    title: 'Assistant',
-    description: 'Ask about your money in plain English or Urdu, by text or live voice.',
-    icon: MessageCircle,
-    points: [
-      '“How much did I spend on food delivery this month?”',
-      'Logs an expense when you say it: “500 on petrol, cash”',
-      'Live voice conversation, and the same assistant on WhatsApp',
-    ],
-  },
-} satisfies Record<string, Plan>;
 
 export function Upcoming({ page }: { page: keyof typeof UPCOMING }) {
   const plan: Plan = UPCOMING[page];

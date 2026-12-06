@@ -9,7 +9,8 @@ import { decidedBy, LOW_CONFIDENCE, longDate, money, shortDate } from '@/lib/for
 import { useCategories } from '@/lib/queries';
 import type { Direction, Transaction } from '@/lib/types';
 
-import { Amount, Button, cx, Notice, Sheet, Skeleton } from './ui';
+import { Amount, Button, Notice, Sheet, Skeleton } from './ui';
+import { cx } from '@/lib/cx';
 
 const SOURCE: Record<string, string> = {
   sms: 'SMS',

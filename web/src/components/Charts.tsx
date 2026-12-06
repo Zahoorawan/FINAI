@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
+import { useToday } from '@/lib/hooks';
 import { compact, money, monthLabel, monthRange, pctChange, shiftMonth, type Month } from '@/lib/format';
 import type { MonthForecast, MonthTotal } from '@/lib/types';
 
@@ -61,10 +62,10 @@ export function PaceChart({
   const prev = shiftMonth(month, -1);
   const prevName = monthLabel(prev, 'short').replace(/ \d+$/, '');
   const curName = monthLabel(month, 'short').replace(/ \d+$/, '');
+  const today = useToday();
   const data = useMemo(() => {
     const cur = monthRange(month);
     const before = monthRange(prev);
-    const today = new Date();
     const isCurrent = today.getFullYear() === month.year && today.getMonth() + 1 === month.month;
     const lastDay = isCurrent ? today.getDate() : cur.days;
     const key = (m: Month, d: number) => `${m.year}-${String(m.month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
@@ -91,7 +92,7 @@ export function PaceChart({
       rows.push({ day: d, current: d <= lastDay ? a : null, previous: d <= before.days ? b : null, projection, band });
     }
     return rows;
-  }, [daily, month, prev, forecast]);
+  }, [daily, month, prev, forecast, today]);
   const hasProjection = data.some((r) => r.projection != null);
 
   return (

@@ -6,15 +6,16 @@ import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 
 import { CategoryBars, MonthlyBars, PaceChart } from '@/components/Charts';
-import { MonthSwitcher, useWorkspace } from '@/components/Shell';
+import { MonthSwitcher } from '@/components/Shell';
+import { useWorkspace } from '@/lib/workspace';
 import { TxnTable } from '@/components/TxnTable';
-import { Button, cx, PageHeader, Skeleton } from '@/components/ui';
+import { Button, PageHeader, Skeleton } from '@/components/ui';
+import { cx } from '@/lib/cx';
+import { useIntro, useToday } from '@/lib/hooks';
 import { ApiError, post } from '@/lib/api';
 import { daysUntil, dueLabel, money, monthLabel, monthRange, pctChange, shiftMonth, shortDate, thisMonth } from '@/lib/format';
 import { useAnomalies, useBudgetStatus, useDaily, useForecast, useMonths, useMonthSummary, useRecurring, useTransactions } from '@/lib/queries';
 import type { Anomaly } from '@/lib/types';
-
-let introPlayed = false;
 
 export default function Overview() {
   const { month, openAdd } = useWorkspace();
@@ -26,16 +27,16 @@ export default function Overview() {
   const range = monthRange(month);
   const latest = useTransactions({ start: range.start, end: range.end, limit: 8 });
 
-  const intro = !introPlayed;
-  introPlayed = true;
+  const intro = useIntro('overview');
 
   const s = summary.data;
   const prevName = monthLabel(shiftMonth(month, -1), 'long').replace(/ \d+$/, '');
   const empty = months.data?.length === 0;
 
+  const today = useToday();
   const now = thisMonth();
   const isCurrent = now.year === month.year && now.month === month.month;
-  const daysElapsed = isCurrent ? new Date().getDate() : range.days;
+  const daysElapsed = isCurrent ? today.getDate() : range.days;
 
   const spent = Number(s?.spent ?? 0);
   const income = Number(s?.income ?? 0);

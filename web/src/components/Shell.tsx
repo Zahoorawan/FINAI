@@ -12,28 +12,18 @@ import {
   Search,
   Wallet,
 } from 'lucide-react';
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 
-import { useAuth } from '@/lib/auth';
+import { useAuth } from '@/lib/auth-context';
 import { monthLabel, shiftMonth, thisMonth, type Month } from '@/lib/format';
 import { useAccounts } from '@/lib/queries';
+import { useWorkspace, WorkspaceContext, type Workspace } from '@/lib/workspace';
+
+import { cx } from '@/lib/cx';
 
 import { AddDialog, type AddMode } from './AddDialog';
-import { cx } from './ui';
 
-interface Workspace {
-  month: Month;
-  setMonth: (m: Month) => void;
-  openAdd: (mode?: AddMode) => void;
-}
-
-const WorkspaceContext = createContext<Workspace | null>(null);
-export const useWorkspace = () => {
-  const ctx = useContext(WorkspaceContext);
-  if (!ctx) throw new Error('useWorkspace outside Shell');
-  return ctx;
-};
 
 const NAV = [
   { to: '/', label: 'Overview', icon: LayoutGrid, key: '1' },
@@ -216,19 +206,20 @@ export function MonthSwitcher() {
 function Palette({ open, onOpenChange, onAdd }: { open: boolean; onOpenChange: (o: boolean) => void; onAdd: (m: AddMode) => void }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
-  useEffect(() => {
-    if (!open) setQuery('');
-  }, [open]);
+  const close = () => {
+    setQuery('');
+    onOpenChange(false);
+  };
 
   const run = (fn: () => void) => {
-    onOpenChange(false);
+    close();
     fn();
   };
 
   return (
     <Command.Dialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(o) => (o ? onOpenChange(true) : close())}
       label="Search FinAI"
       overlayClassName="fixed inset-0 z-40 bg-ink/20"
       contentClassName="fixed top-[18vh] left-1/2 z-50 w-[min(560px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden rounded-2xl bg-card shadow-[var(--shadow-float)]"

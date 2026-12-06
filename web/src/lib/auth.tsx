@@ -1,23 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { api, post, setUnauthorizedHandler, token } from './api';
 import type { User } from './types';
 
-interface Auth {
-  user: User | null;
-  ready: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
-  register: (fullName: string, email: string, password: string) => Promise<void>;
-  signOut: () => void;
-}
-
-const AuthContext = createContext<Auth | null>(null);
+import { AuthContext, type Auth } from './auth-context';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(() => !token.get());
 
   const signOut = useCallback(() => {
     token.set(null);
@@ -33,11 +25,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setUnauthorizedHandler(signOut);
     const saved = token.get();
-    if (!saved) return setReady(true);
-    accept(saved)
-      .catch(signOut)
+    if (!saved) return;
+    // Check the saved token with the server; either way the app is ready once it answers.
+    api<User>('/me')
+      .then(
+        (me) => setUser(me),
+        () => signOut(),
+      )
       .finally(() => setReady(true));
-  }, [accept, signOut]);
+  }, [signOut]);
 
   const value = useMemo<Auth>(
     () => ({
@@ -51,10 +47,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user, ready, signOut, accept],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth outside AuthProvider');
-  return ctx;
 }

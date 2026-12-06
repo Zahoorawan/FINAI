@@ -2,7 +2,7 @@ import { Navigate, Route, Routes } from 'react-router';
 
 import { Shell } from './components/Shell';
 import { Spinner } from './components/ui';
-import { useAuth } from './lib/auth';
+import { useAuth } from './lib/auth-context';
 import Bills from './pages/Bills';
 import Budgets from './pages/Budgets';
 import Goals from './pages/Goals';
@@ -10,7 +10,8 @@ import ImportReview from './pages/ImportReview';
 import Overview from './pages/Overview';
 import SignIn from './pages/SignIn';
 import Transactions from './pages/Transactions';
-import { UPCOMING, Upcoming } from './pages/Upcoming';
+import { Upcoming } from './pages/Upcoming';
+import { UPCOMING } from './pages/upcoming-plans';
 
 export default function App() {
   const { user, ready } = useAuth();

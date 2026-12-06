@@ -162,13 +162,65 @@ class Boosted:
         return out
 
 
+class ProphetModel:
+    """Prophet with weekly and yearly seasonality, Ramadan and both Eids as holidays, and the
+    payday window (first three days of the month) as an extra regressor, on log(1 + spend)."""
+
+    name = "Prophet (holidays + payday)"
+
+    def fit(self, dates: Sequence[date], y: Sequence[float]) -> "ProphetModel":
+        import logging
+
+        import numpy as np
+        import pandas as pd
+        from prophet import Prophet
+
+        logging.getLogger("cmdstanpy").setLevel(logging.WARNING)
+        frame = pd.DataFrame({"ds": pd.to_datetime(list(dates)), "y": np.log1p(np.asarray(y, dtype=float))})
+        frame["payday"] = [1.0 if d.day <= 3 else 0.0 for d in dates]
+        self.model = Prophet(weekly_seasonality=True, yearly_seasonality=len(dates) >= 365, daily_seasonality=False,
+                             holidays=holiday_frame(), uncertainty_samples=0)
+        self.model.add_regressor("payday")
+        self.model.fit(frame)
+        return self
+
+    def predict(self, future: Sequence[date]) -> list[float]:
+        import numpy as np
+        import pandas as pd
+
+        frame = pd.DataFrame({"ds": pd.to_datetime(list(future))})
+        frame["payday"] = [1.0 if d.day <= 3 else 0.0 for d in future]
+        values = np.expm1(self.model.predict(frame)["yhat"].to_numpy())
+        return [max(0.0, float(v)) for v in values]
+
+
+def holiday_frame():
+    """Ramadan (each day) and the two Eids (with the days around them) for Prophet."""
+    import pandas as pd
+
+    from pakledger.generator import EID_UL_ADHA, EID_UL_FITR, RAMADAN
+
+    rows = []
+    for start, end in RAMADAN:
+        rows += [{"holiday": "ramadan", "ds": start + timedelta(days=i), "lower_window": 0, "upper_window": 0}
+                 for i in range((end - start).days + 1)]
+    rows += [{"holiday": "eid_ul_fitr", "ds": d, "lower_window": -7, "upper_window": 2} for d in EID_UL_FITR]
+    rows += [{"holiday": "eid_ul_adha", "ds": d, "lower_window": -7, "upper_window": 2} for d in EID_UL_ADHA]
+    frame = pd.DataFrame(rows)
+    frame["ds"] = pd.to_datetime(frame["ds"])
+    return frame
+
+
 BASELINES = (Naive, SeasonalNaive, MovingAverage, MonthlyProfile)
 
 
 def candidates() -> list:
     """Every model that can run here: the baselines, then the ones whose libraries load."""
+    import logging
+
+    logging.getLogger("prophet.plot").setLevel(logging.CRITICAL)  # it only warns that plotly is missing
     out = [Naive(), SeasonalNaive(), MovingAverage(), MonthlyProfile()]
-    for make, module in ((Sarima, "statsmodels"), (lambda: Boosted("lightgbm"), "lightgbm"),
+    for make, module in ((Sarima, "statsmodels"), (ProphetModel, "prophet"), (lambda: Boosted("lightgbm"), "lightgbm"),
                          (lambda: Boosted("xgboost"), "xgboost")):
         try:
             __import__(module)

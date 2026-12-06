@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Mark } from '@/components/Shell';
 import { Button, Field, Notice, Tabs } from '@/components/ui';
 import { ApiError } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
+import { useAuth } from '@/lib/auth-context';
 
 type Mode = 'signin' | 'register';
 

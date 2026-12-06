@@ -7,8 +7,6 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
 import { money } from '@/lib/format';
 
-export { clsx as cx };
-
 type Kind = 'primary' | 'secondary' | 'ghost';
 
 export function Button({

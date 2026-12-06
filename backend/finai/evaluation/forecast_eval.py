@@ -182,7 +182,9 @@ def write(cases: list[Case], seconds: dict, coverage: list[dict], out_dir: Path)
         "",
         "Best by MASE: " + "; ".join(f"{h}: **{m}**" for h, m in best.items()) + ".",
         "",
-        "Prophet was not run: its Stan optimiser loads `tbb.dll`, which Smart App Control blocks on this PC.",
+        ("Prophet uses weekly and yearly seasonality, Ramadan and both Eids as holidays and the payday window as a "
+         "regressor." if any(m.startswith("Prophet") for m in models) else
+         "Prophet was not run: it is not installed or its Stan backend could not load."),
         "",
         "## Month-end total by category",
         "",

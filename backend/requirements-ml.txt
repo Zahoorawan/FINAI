@@ -26,4 +26,4 @@ pyarrow>=17,<26                # pyarrow 26 _csv DLL is blocked
 lightgbm>=4.5                  # compared in the backtest
 xgboost>=2.1                   # compared in the backtest
 statsmodels>=0.14,<0.15        # SARIMA; 0.15's _univariate DLL is blocked
-# Prophet is not listed: its Stan backend loads tbb.dll, which Smart App Control blocks.
+prophet>=1.1                   # compared in the backtest; its Stan backend loads tbb.dll, blocked while Smart App Control is on

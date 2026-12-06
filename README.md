@@ -10,7 +10,7 @@ AI personal finance assistant for Pakistan: reads bank and wallet SMS, PDF/CSV s
 | `backend/finai/ingestion/` | SMS reader, statement reader (CSV, PDF), import preview and commit |
 | `backend/finai/ledger/` | The only writer of transactions: account matching, dedupe, summaries |
 | `backend/finai/categorisation/` | Merchant normalisation and the categoriser (override, alias, model, keyword, rule) and its trained text models |
-| `backend/finai/forecasting/` | Spending forecasts: baselines, SARIMA, LightGBM/XGBoost; `project_month` for the Overview |
+| `backend/finai/forecasting/` | Spending forecasts: baselines, SARIMA, Prophet, LightGBM/XGBoost; `project_month` for the Overview |
 | `backend/finai/recurring/` | Finds bills and subscriptions, next due date and price changes |
 | `backend/finai/anomalies/` | Unusual activity: rules and Isolation Forest, each flag with a reason |
 | `backend/finai/budgets/` | Monthly limits, the category's own pace, early warning (on track, watch, likely over, over), suggested limits |
@@ -66,7 +66,7 @@ If PowerShell blocks `Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser
 python -m finai.cli seed-demo
 ```
 
-**4. Models (optional).** The categoriser works without its model; with it, merchants that are not in FinAI's directory are categorised by a trained text model. The same extras add LightGBM, XGBoost and SARIMA for the forecasting backtest; the app itself projects with a monthly-profile baseline that needs none of them.
+**4. Models (optional).** The categoriser works without its model; with it, merchants that are not in FinAI's directory are categorised by a trained text model. The same extras add LightGBM, XGBoost, SARIMA and Prophet for the forecasting backtest; the app itself projects with a monthly-profile baseline that needs none of them.
 
 ```powershell
 pip install -r requirements-ml.txt --extra-index-url https://download.pytorch.org/whl/cpu
@@ -93,7 +93,7 @@ Open http://localhost:5173 and sign in with the demo account, or create your own
 1. **Done**: ledger, auth, SMS paste, PDF/CSV statements with balance check, manual entry, dedupe, rule-based categoriser, desktop web app (Overview, Transactions, import review).
 2. **Done**: PakLedger v2. Four personas (student, salaried, family household, freelancer), Ramadan and Eid calendar, injected anomalies, ~330 merchants, shares calibrated to HIES 2024-25 (`pakledger/CALIBRATION.md`, `python -m pakledger calibrate`), SMS renderer with a round-trip check against the SMS reader (`docs/results/sms_parser.md`), labelled dataset export (`python -m pakledger export --out ..\data\synthetic`).
 3. **Done**: categoriser training and evaluation. Leave-merchants-out split; keyword/rule baseline, TF-IDF + LR, SetFit (16-shot); zero-shot LLM is a stub waiting for a Gemini key. Results in `docs/results/categoriser.md`, choice in ADR 0006. The app shows how each category was decided and can filter rows the categoriser was unsure of.
-4. **Done**: forecasting, recurring bills, unusual activity. Rolling-origin backtest of naive, seasonal-naive, moving-average and monthly-profile baselines, SARIMA, LightGBM and XGBoost with payday and Ramadan/Eid features (Prophet is blocked by Smart App Control); results in `docs/results/forecasting.md`, choice in ADR 0007. Bills and subscriptions page with due dates, price changes, confirm and dismiss; Overview projection with an 80% band and an Unusual activity panel; flagged rows marked in Transactions. Recurring and anomaly results in `docs/results/recurring.md` and `anomalies.md`, ADR 0008. Regenerate with `python -m finai.evaluation forecasting|recurring|anomalies`.
+4. **Done**: forecasting, recurring bills, unusual activity. Rolling-origin backtest of naive, seasonal-naive, moving-average and monthly-profile baselines, SARIMA, Prophet, LightGBM and XGBoost with payday and Ramadan/Eid features; results in `docs/results/forecasting.md`, choice in ADR 0007. Bills and subscriptions page with due dates, price changes, confirm and dismiss; Overview projection with an 80% band and an Unusual activity panel; flagged rows marked in Transactions. Recurring and anomaly results in `docs/results/recurring.md` and `anomalies.md`, ADR 0008. Regenerate with `python -m finai.evaluation forecasting|recurring|anomalies`.
 5. **Done**: budgets and goals. Monthly limits per category or for all spending, suggested from the last three months; a pace marker that follows each category's own pattern; projected month-end from the milestone 4 forecaster; an early warning scored on PakLedger for lead time and false alarms (`docs/results/budgets.md`, ADR 0009). Savings goals paced on the real monthly surplus, with projected completion date, amount needed per month, contributions and a live what-if (cut a category, save more). Regenerate with `python -m finai.evaluation budgets`.
 6. Agent on Gemini with tools over read-only views and row-level security; FinAI-Bench.
 7. Live voice with Gemini Live in Pipecat; cascaded STT-LLM-TTS for comparison.

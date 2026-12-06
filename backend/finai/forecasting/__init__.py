@@ -18,6 +18,7 @@ from statistics import pstdev
 
 from finai.forecasting.calendar import month_end
 from finai.forecasting.models import (
+    BASELINES,
     Boosted,
     MonthlyProfile,
     MovingAverage,
@@ -56,6 +57,9 @@ class MonthProjection:
 
 
 def _model(name: str):
+    for make in BASELINES:  # the baselines need no imports, so check them first
+        if make.name == name:
+            return make()
     for m in candidates():
         if m.name == name:
             return m

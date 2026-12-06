@@ -3,34 +3,20 @@ import { Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
-import { Button, cx, Dialog, Field, PageHeader, Skeleton } from '@/components/ui';
+import { Button, Dialog, Field, PageHeader, Skeleton } from '@/components/ui';
+import { cx } from '@/lib/cx';
+import { useIntro } from '@/lib/hooks';
 import { ApiError, del, post } from '@/lib/api';
 import { money, todayIso } from '@/lib/format';
+import { monthYear, sooner } from '@/lib/plans';
 import { useGoals, useSavings } from '@/lib/queries';
 import type { Goal, Savings, WhatIf } from '@/lib/types';
-
-let introPlayed = false;
-
-export function monthYear(value: string) {
-  return new Date(`${value}T00:00:00`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
-}
-
-/** "3 months sooner", "2 weeks later", "the same time". */
-export function sooner(days: number | null): string {
-  if (days === null) return '';
-  const months = Math.round(Math.abs(days) / 30.44);
-  const weeks = Math.round(Math.abs(days) / 7);
-  const amount = months >= 1 ? `${months} ${months === 1 ? 'month' : 'months'}` : weeks >= 1 ? `${weeks} ${weeks === 1 ? 'week' : 'weeks'}` : '';
-  if (!amount) return 'about the same time';
-  return `${amount} ${days > 0 ? 'sooner' : 'later'}`;
-}
 
 export default function Goals() {
   const goals = useGoals();
   const savings = useSavings();
   const [creating, setCreating] = useState(false);
-  const intro = !introPlayed;
-  introPlayed = true;
+  const intro = useIntro('goals');
   const open = (goals.data ?? []).filter((g) => g.remaining > 0).length;
   const s = savings.data;
 
@@ -227,8 +213,10 @@ function WhatIfPanel({ goal, savings }: { goal: Goal; savings: Savings }) {
   );
   const [extra, setExtra] = useState(0);
   const [cuts, setCuts] = useState<Record<string, number>>({});
-  const [result, setResult] = useState<WhatIf | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [answer, setAnswer] = useState<{ key: string; data: WhatIf } | null>(null);
+  const key = JSON.stringify([extra, cuts]);
+  const result = answer?.data ?? null;
+  const busy = answer?.key !== key;
 
   useEffect(() => {
     const scenarios = [
@@ -239,12 +227,10 @@ function WhatIfPanel({ goal, savings }: { goal: Goal; savings: Savings }) {
         .map(([category_slug, amount]) => ({ cuts: [{ category_slug, amount }] })),
     ];
     let live = true;
-    setBusy(true);
     const t = setTimeout(() => {
       post<WhatIf>(`/goals/${goal.id}/what-if`, { scenarios })
-        .then((r) => live && setResult(r))
-        .catch((e) => live && toast.error((e as ApiError).message))
-        .finally(() => live && setBusy(false));
+        .then((r) => live && setAnswer({ key: JSON.stringify([extra, cuts]), data: r }))
+        .catch((e) => live && toast.error((e as ApiError).message));
     }, 250);
     return () => {
       live = false;
@@ -336,9 +322,11 @@ function Lever({ label, hint, value, max, step, onChange }: { label: string; hin
 
 function NewGoalDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const queryClient = useQueryClient();
-  const nextYear = new Date();
-  nextYear.setFullYear(nextYear.getFullYear() + 1);
-  const [form, setForm] = useState({ name: '', target_amount: '', target_date: nextYear.toISOString().slice(0, 10), starting_amount: '' });
+  const [form, setForm] = useState(() => {
+    const nextYear = new Date();
+    nextYear.setFullYear(nextYear.getFullYear() + 1);
+    return { name: '', target_amount: '', target_date: nextYear.toISOString().slice(0, 10), starting_amount: '' };
+  });
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm({ ...form, [k]: k.endsWith('amount') ? e.target.value.replace(/[^\d]/g, '') : e.target.value });
 

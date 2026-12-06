@@ -9,7 +9,8 @@ import { todayIso } from '@/lib/format';
 import { useAccounts, useCategories } from '@/lib/queries';
 import type { Account, Direction, ImportBatch, Transaction } from '@/lib/types';
 
-import { Button, cx, Dialog, Field, Notice, Select, Tabs } from './ui';
+import { Button, Dialog, Field, Notice, Select, Tabs } from './ui';
+import { cx } from '@/lib/cx';
 
 export type AddMode = 'sms' | 'statement' | 'manual';
 

@@ -3,27 +3,20 @@ import { Plus, Trash2, Wand2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-import { Button, Checkbox, cx, Dialog, Field, PageHeader, Select, Skeleton } from '@/components/ui';
+import { Button, Checkbox, Dialog, Field, PageHeader, Select, Skeleton } from '@/components/ui';
+import { cx } from '@/lib/cx';
+import { useIntro } from '@/lib/hooks';
 import { ApiError, del, patch, post } from '@/lib/api';
 import { money, monthLabel, thisMonth } from '@/lib/format';
 import { useBudgetStatus, useCategories } from '@/lib/queries';
-import type { Budget, BudgetState, BudgetStatus, BudgetSuggestion } from '@/lib/types';
-
-export const STATE: Record<BudgetState, { label: string; className: string; bar: string }> = {
-  on_track: { label: 'On track', className: 'bg-accent-soft text-accent', bar: 'var(--color-ink-2)' },
-  watch: { label: 'Watch', className: 'bg-raised text-ink-2', bar: 'var(--color-ink-2)' },
-  likely_over: { label: 'Likely over', className: 'bg-warning-soft text-warning', bar: 'var(--color-warning)' },
-  over: { label: 'Over', className: 'bg-negative-soft text-negative', bar: 'var(--color-negative)' },
-};
-
-let introPlayed = false;
+import { STATE } from '@/lib/plans';
+import type { Budget, BudgetStatus, BudgetSuggestion } from '@/lib/types';
 
 export default function Budgets() {
   const status = useBudgetStatus();
   const [suggesting, setSuggesting] = useState(false);
   const [adding, setAdding] = useState(false);
-  const intro = !introPlayed;
-  introPlayed = true;
+  const intro = useIntro('budgets');
 
   const rows = status.data ?? [];
   const risky = rows.filter((r) => r.state === 'likely_over' || r.state === 'over');

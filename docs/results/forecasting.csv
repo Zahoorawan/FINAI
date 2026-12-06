@@ -4,6 +4,7 @@ total,next 7 days (daily),Seasonal naive (weekly),5601,14010,1.1003,1.094,336
 total,next 7 days (daily),Moving average (28 days),4675,8646,0.9557,0.867,336
 total,next 7 days (daily),Monthly profile (3 months),3027,7136,0.8306,0.573,336
 total,next 7 days (daily),"SARIMA (1,0,1)(1,0,1)7",4372,9299,1.1096,0.760,336
+total,next 7 days (daily),Prophet (holidays + payday),3921,8267,1.0746,0.689,336
 total,next 7 days (daily),LightGBM (lags + calendar),3591,7672,1.0457,0.640,336
 total,next 7 days (daily),XGBoost (lags + calendar),3074,6745,0.9795,0.558,336
 total,next 30 days (daily),Naive,4398,10919,1.0831,0.854,1440
@@ -11,6 +12,7 @@ total,next 30 days (daily),Seasonal naive (weekly),5346,16150,1.1206,1.169,1440
 total,next 30 days (daily),Moving average (28 days),4369,10567,0.9873,0.916,1440
 total,next 30 days (daily),Monthly profile (3 months),3811,11291,0.9239,0.849,1440
 total,next 30 days (daily),"SARIMA (1,0,1)(1,0,1)7",3783,10979,1.1159,0.749,1440
+total,next 30 days (daily),Prophet (holidays + payday),3623,10672,1.1161,0.720,1440
 total,next 30 days (daily),LightGBM (lags + calendar),3448,10383,1.0425,0.697,1440
 total,next 30 days (daily),XGBoost (lags + calendar),3290,10137,1.0317,0.675,1440
 total,month-end total,Naive,65043,82887,0.6586,1.650,48
@@ -18,6 +20,7 @@ total,month-end total,Seasonal naive (weekly),82432,163458,0.4866,2.410,48
 total,month-end total,Moving average (28 days),49721,63599,0.3900,1.410,48
 total,month-end total,Monthly profile (3 months),37940,52631,0.3405,1.099,48
 total,month-end total,"SARIMA (1,0,1)(1,0,1)7",76588,96086,0.8109,1.971,48
+total,month-end total,Prophet (holidays + payday),63594,84107,0.6386,1.678,48
 total,month-end total,LightGBM (lags + calendar),40892,61222,0.3650,1.158,48
 total,month-end total,XGBoost (lags + calendar),42999,64302,0.3974,1.221,48
 groceries,month-end total,Naive,23438,29477,1.1079,8.364,48
@@ -25,6 +28,7 @@ groceries,month-end total,Seasonal naive (weekly),8209,10335,0.3457,3.126,48
 groceries,month-end total,Moving average (28 days),4613,6437,0.2243,2.204,48
 groceries,month-end total,Monthly profile (3 months),3608,4985,0.1823,1.716,48
 groceries,month-end total,"SARIMA (1,0,1)(1,0,1)7",17339,21065,1.0003,6.127,48
+groceries,month-end total,Prophet (holidays + payday),14272,18376,0.8235,5.124,48
 groceries,month-end total,LightGBM (lags + calendar),7504,10260,0.4662,3.077,48
 groceries,month-end total,XGBoost (lags + calendar),5961,7843,0.3555,2.536,48
 dining,month-end total,Naive,9935,13755,1.1441,3.954,48
@@ -32,6 +36,7 @@ dining,month-end total,Seasonal naive (weekly),4325,6037,0.4656,1.840,48
 dining,month-end total,Moving average (28 days),1863,2551,0.1863,0.755,48
 dining,month-end total,Monthly profile (3 months),1184,1758,0.1154,0.498,48
 dining,month-end total,"SARIMA (1,0,1)(1,0,1)7",8436,9659,1.3602,3.603,48
+dining,month-end total,Prophet (holidays + payday),8275,9509,1.3089,3.487,48
 dining,month-end total,LightGBM (lags + calendar),4769,5676,0.7042,1.899,48
 dining,month-end total,XGBoost (lags + calendar),3983,4779,0.5195,1.670,48
 transport,month-end total,Naive,6610,8705,1.1406,23.428,48
@@ -39,6 +44,7 @@ transport,month-end total,Seasonal naive (weekly),3356,4970,0.4148,9.921,48
 transport,month-end total,Moving average (28 days),1212,1669,0.1595,3.696,48
 transport,month-end total,Monthly profile (3 months),614,936,0.0787,1.953,48
 transport,month-end total,"SARIMA (1,0,1)(1,0,1)7",5663,6587,1.1261,16.630,48
+transport,month-end total,Prophet (holidays + payday),5586,6533,1.0927,16.128,48
 transport,month-end total,LightGBM (lags + calendar),3052,3653,0.4766,9.359,48
 transport,month-end total,XGBoost (lags + calendar),2638,3173,0.4521,8.759,48
 utilities,month-end total,Naive,19924,33232,1.5787,18.018,48
@@ -46,5 +52,6 @@ utilities,month-end total,Seasonal naive (weekly),12371,14740,1.4698,11.050,48
 utilities,month-end total,Moving average (28 days),2760,3651,0.2701,2.550,48
 utilities,month-end total,Monthly profile (3 months),584,1148,0.0673,0.529,48
 utilities,month-end total,"SARIMA (1,0,1)(1,0,1)7",4957,7437,1.0252,4.221,48
+utilities,month-end total,Prophet (holidays + payday),4963,7444,1.0294,4.235,48
 utilities,month-end total,LightGBM (lags + calendar),976,1691,0.1256,0.900,48
 utilities,month-end total,XGBoost (lags + calendar),823,1441,0.1034,0.804,48

@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, CircleCheck } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 
-import { Amount, Button, Checkbox, cx, Notice, PageHeader, Select, Skeleton } from '@/components/ui';
+import { Amount, Button, Checkbox, Notice, PageHeader, Select, Skeleton } from '@/components/ui';
+import { cx } from '@/lib/cx';
 import { api, ApiError, del, post } from '@/lib/api';
 import { money, shortDate } from '@/lib/format';
 import { useCategories } from '@/lib/queries';
@@ -31,9 +32,8 @@ export default function ImportReview() {
   const batch = useQuery({ queryKey: ['import', id], queryFn: () => api<ImportBatch>(`/imports/${id}`) });
   const [rows, setRows] = useState<RowState[] | null>(null);
 
-  useEffect(() => {
-    if (batch.data && !rows) setRows(batch.data.rows.map((r) => ({ include: !r.duplicate, category: r.category_slug })));
-  }, [batch.data, rows]);
+  // First load: start every row from what the import found (adjusting state during render, no effect).
+  if (batch.data && !rows) setRows(batch.data.rows.map((r) => ({ include: !r.duplicate, category: r.category_slug })));
 
   const b = batch.data;
   const chosen = rows?.filter((r) => r.include) ?? [];

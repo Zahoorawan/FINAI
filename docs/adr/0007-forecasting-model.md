@@ -20,8 +20,14 @@ bills and payday spending that fall on fixed dates.
 | month-end total | Monthly profile 1.10 | LightGBM 1.16 |
 | month-end by category | Monthly profile (all four categories) | XGBoost / moving average |
 
-Prophet could not run: its Stan optimiser loads `tbb.dll`, which Smart App Control blocks.
 SARIMA was slowest and worst at the month-end.
+
+Prophet was added once Smart App Control was turned off (weekly and yearly seasonality, Ramadan
+and both Eids as holidays, payday as a regressor, fitted on log spending). It sits between SARIMA
+and the boosted models at daily horizons (MASE 0.69 next 7 days, 0.72 next 30) and is far behind
+at the month-end (1.68, against 1.10 for the monthly profile), with every category worse than the
+monthly profile. With under two years of history its yearly term is barely identified, and it
+took 81 s for the 48 fits. It changes nothing below.
 
 ## Decision
 

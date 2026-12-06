@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 
-import { useWorkspace } from '@/components/Shell';
+import { useWorkspace } from '@/lib/workspace';
 import { TxnTable } from '@/components/TxnTable';
 import { Button, Checkbox, PageHeader, Select, Tabs } from '@/components/ui';
 import { download } from '@/lib/api';

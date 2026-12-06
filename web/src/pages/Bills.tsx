@@ -3,7 +3,9 @@ import { Check, RotateCcw, X } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-import { Button, cx, PageHeader, Skeleton } from '@/components/ui';
+import { Button, PageHeader, Skeleton } from '@/components/ui';
+import { cx } from '@/lib/cx';
+import { useIntro } from '@/lib/hooks';
 import { ApiError, patch } from '@/lib/api';
 import { daysUntil, dueLabel, money, shortDate } from '@/lib/format';
 import { useRecurring } from '@/lib/queries';
@@ -11,13 +13,10 @@ import type { RecurringBill } from '@/lib/types';
 
 const EVERY: Record<RecurringBill['interval'], string> = { weekly: 'Every week', monthly: 'Every month', yearly: 'Every year' };
 
-let introPlayed = false;
-
 export default function Bills() {
   const recurring = useRecurring();
   const [showDismissed, setShowDismissed] = useState(false);
-  const intro = !introPlayed;
-  introPlayed = true;
+  const intro = useIntro('bills');
 
   const all = recurring.data ?? [];
   const active = all.filter((b) => b.status !== 'dismissed');
