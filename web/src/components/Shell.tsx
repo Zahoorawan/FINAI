@@ -237,6 +237,14 @@ function Palette({ open, onOpenChange, onAdd }: { open: boolean; onOpenChange: (
       <Command.List className="max-h-[360px] overflow-y-auto p-1.5">
         <Command.Empty className="px-3 py-6 text-center text-[13px] text-ink-3">No match</Command.Empty>
         {query.trim() ? (
+          <Command.Group heading="Assistant" className="palette-group">
+            <PaletteItem onSelect={() => run(() => navigate(`/assistant?q=${encodeURIComponent(query.trim())}`))} value={`ask ${query}`}>
+              <MessageCircle size={15} className="text-ink-3" />
+              Ask FinAI “{query.trim()}”
+            </PaletteItem>
+          </Command.Group>
+        ) : null}
+        {query.trim() ? (
           <Command.Group heading="Transactions" className="palette-group">
             <PaletteItem onSelect={() => run(() => navigate(`/transactions?q=${encodeURIComponent(query.trim())}`))} value={`search ${query}`}>
               <Search size={15} className="text-ink-3" />

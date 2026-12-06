@@ -308,3 +308,53 @@ class GoalContribution(Base):
         ForeignKey("transactions.id", ondelete="SET NULL"), unique=True
     )
     created_at: Mapped[datetime] = _created()
+
+
+class Conversation(Base):
+    """One chat with the assistant. Messages keep the model's own turns verbatim so tool calls replay."""
+
+    __tablename__ = "agent_conversations"
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _user_fk()
+    title: Mapped[str] = mapped_column(Text, default="New chat")
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    messages: Mapped[list["ChatMessage"]] = relationship(
+        back_populates="conversation", cascade="all, delete-orphan", order_by="ChatMessage.seq", lazy="selectin"
+    )
+
+
+class ChatMessage(Base):
+    """A turn: the user's text, the model's reply (with any tool calls), tool results, or a note
+    the app adds (a confirmed or cancelled action). `content` is provider-neutral JSON; `raw`
+    keeps the provider's own turn when it must be sent back unchanged (Gemini thought signatures)."""
+
+    __tablename__ = "agent_messages"
+
+    id: Mapped[uuid.UUID] = _pk()
+    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agent_conversations.id", ondelete="CASCADE"), index=True)
+    seq: Mapped[int]
+    role: Mapped[str] = mapped_column(String(10))  # user, model, tool, note
+    content: Mapped[dict] = mapped_column(JSONB, default=dict)
+    raw: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = _created()
+
+    conversation: Mapped[Conversation] = relationship(back_populates="messages")
+
+
+class PendingAction(Base):
+    """A change the assistant proposed. Nothing is written until the user confirms it."""
+
+    __tablename__ = "agent_actions"
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _user_fk()
+    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agent_conversations.id", ondelete="CASCADE"))
+    tool: Mapped[str] = mapped_column(String(40))
+    args: Mapped[dict] = mapped_column(JSONB)
+    summary: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending, done, cancelled, failed
+    result: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = _created()

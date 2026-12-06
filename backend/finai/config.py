@@ -12,6 +12,12 @@ class Settings(BaseSettings):
     jwt_ttl_minutes: int = 60 * 24 * 7
     cors_origins: list[str] = ["http://localhost:8081", "http://localhost:19006"]
     gemini_api_key: str | None = None
+    # Stable, free-tier and quick (about 1 s a step). gemini-3.8-flash timed out on the free tier
+    # when measured on 2026-12-06 (ADR 0010), so it is only the fallback.
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_fallback_model: str = "gemini-3.8-flash"  # used when the main model fails or is overloaded
+    gemini_timeout_seconds: float = 30.0
+    gemini_min_interval_seconds: float = 0.0  # spacing between requests; FinAI-Bench raises it for the free tier
     categoriser_model_dir: Path = Path(__file__).resolve().parents[2] / "models" / "categoriser"
 
 

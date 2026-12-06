@@ -228,3 +228,24 @@
     transform: scaleX(0.04);
   }
 }
+
+/* The assistant's "Thinking" dot: a slow breathe, still when motion is reduced. */
+.thinking {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--color-accent);
+  animation: breathe 1.2s var(--ease-in-out) infinite alternate;
+}
+@keyframes breathe {
+  from {
+    opacity: 0.3;
+    transform: scale(0.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thinking {
+    animation: none;
+    opacity: 0.6;
+  }
+}
