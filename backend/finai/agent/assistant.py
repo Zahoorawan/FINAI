@@ -45,8 +45,9 @@ def action_view(a: PendingAction) -> dict:
 
 class Assistant:
     def __init__(self, session: Session, user: User, llm: LLM | None, today: date | None = None,
-                 tools: list[Tool] | None = None) -> None:
+                 tools: list[Tool] | None = None, channel: str = "web") -> None:
         self._session = session
+        self._channel = channel  # web or whatsapp: how replies are written
         self._user = user
         self._llm = llm
         self._box = Toolbox(session, user.id, today)
@@ -111,7 +112,8 @@ class Assistant:
                    "message": "The assistant is off: add FINAI_GEMINI_API_KEY to backend/.env and restart the API."}
             return
 
-        system = system_prompt(self._user.full_name, self._box.today, self._box.accounts(), self._box.categories())
+        system = system_prompt(self._user.full_name, self._box.today, self._box.accounts(), self._box.categories(),
+                               whatsapp=self._channel == "whatsapp")
         last_id = None
         for _ in range(MAX_STEPS):
             turn = None

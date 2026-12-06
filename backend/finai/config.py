@@ -22,6 +22,14 @@ class Settings(BaseSettings):
     gemini_live_model: str = "gemini-4-live"
     gemini_live_voice: str = "Kore"
     gemini_live_api_version: str = "v1alpha"  # the Live API (bidiGenerateContent) answers 404 on v1beta and v1 for this key
+    # WhatsApp (milestone 8): Meta WhatsApp Cloud API. Empty values turn the channel off.
+    wa_access_token: str | None = None
+    wa_phone_number_id: str | None = None
+    wa_verify_token: str | None = None  # any random string; the same one goes in Meta's webhook settings
+    wa_app_secret: str | None = None  # signs every webhook call (X-Hub-Signature-256)
+    wa_graph_version: str = "v26.0"
+    wa_alert_template: str | None = None  # an approved template for alerts outside the 24-hour window
+    wa_alert_template_language: str = "en"
     categoriser_model_dir: Path = Path(__file__).resolve().parents[2] / "models" / "categoriser"
 
 

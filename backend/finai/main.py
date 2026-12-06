@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from finai import voice
 from finai.api import assistant, plans
 from finai.api.routes import router
+from finai.channels import whatsapp
 from finai.config import get_settings
 
 
@@ -25,7 +26,10 @@ def _warm() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     threading.Thread(target=_warm, name="finai-warm", daemon=True).start()
+    alerts = whatsapp.start_alerts()  # hourly WhatsApp alerts, only when WhatsApp is configured
     yield
+    if alerts:
+        alerts.cancel()
 
 
 def create_app() -> FastAPI:
@@ -41,6 +45,7 @@ def create_app() -> FastAPI:
     app.include_router(plans.router, prefix="/api")
     app.include_router(assistant.router, prefix="/api")
     app.include_router(voice.router, prefix="/api")
+    app.include_router(whatsapp.router, prefix="/api")
 
     @app.get("/api/health", tags=["meta"])
     def health() -> dict:

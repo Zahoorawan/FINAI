@@ -4,6 +4,7 @@ import { Shell } from './components/Shell';
 import { Spinner } from './components/ui';
 import { useAuth } from './lib/auth-context';
 import Assistant from './pages/Assistant';
+import Settings from './pages/Settings';
 import Bills from './pages/Bills';
 import Budgets from './pages/Budgets';
 import Goals from './pages/Goals';
@@ -41,6 +42,7 @@ export default function App() {
         <Route path="budgets" element={<Budgets />} />
         <Route path="goals" element={<Goals />} />
         <Route path="assistant" element={<Assistant />} />
+        <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

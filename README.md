@@ -16,6 +16,7 @@ AI personal finance assistant for Pakistan: reads bank and wallet SMS, PDF/CSV s
 | `backend/finai/budgets/` | Monthly limits, the category's own pace, early warning (on track, watch, likely over, over), suggested limits |
 | `backend/finai/goals/` | Savings goals: progress from the real monthly surplus, completion date, what-if (pure functions) |
 | `backend/finai/agent/` | The assistant: Gemini agent, user-scoped tools, confirm-before-write actions, chat history, starter questions |
+| `backend/finai/channels/whatsapp/` | WhatsApp: Meta Cloud API webhook (signed, deduplicated), number linking, the same assistant, SMS and statement previews, voice notes, alerts |
 | `backend/finai/voice/` | Live voice: Pipecat pipeline with Gemini Live native audio over SmallWebRTC, the assistant's own tools, spoken confirmations |
 | `backend/finai/evaluation/` | Scores FinAI against PakLedger truth: categoriser, SMS round trip, forecasts, recurring, anomalies, budgets, FinAI-Bench, live voice |
 | `web/` | Desktop web app: Vite, React, TypeScript, Tailwind, Base UI |
@@ -84,7 +85,17 @@ pip install -r requirements-voice.txt
 
 Restart the API, open Assistant, press **Talk** and allow the microphone. Speak in English or Urdu; FinAI answers out loud, you can talk over it to interrupt, and a change (log an expense, set a budget, add to a goal) is read back and saved only when you say yes or press Confirm. The call's transcript stays in the chat history.
 
-**6. Web app.** In a second terminal:
+**6. WhatsApp (optional).** Needs a Meta developer app with the WhatsApp product (Meta's free test number is enough):
+
+1. In [Meta for Developers](https://developers.facebook.com/apps), create an app (type Business), add **WhatsApp**, and open **WhatsApp > API Setup**. Add your own phone as a test recipient.
+2. Put these in `backend/.env` (never commit it): `FINAI_WA_ACCESS_TOKEN` (the access token on API Setup; it lasts 24 hours, a system-user token lasts longer), `FINAI_WA_PHONE_NUMBER_ID` (API Setup), `FINAI_WA_APP_SECRET` (App settings > Basic), and `FINAI_WA_VERIFY_TOKEN` (any random string you choose). Restart the API.
+3. Run `.	unnel.ps1` from this folder. It installs `cloudflared` if needed, opens a free public HTTPS address and prints the callback URL.
+4. In Meta, **WhatsApp > Configuration > Webhook > Edit**: paste the callback URL (`https://....trycloudflare.com/api/whatsapp/webhook`) and your verify token, press **Verify and save**, then subscribe to the **messages** field.
+5. In FinAI, open **Settings > Connect WhatsApp**, press **Get a link code**, and send the message it shows (`link 123456`) from your phone to the test number.
+
+Then ask questions, forward bank SMS, send PDF statements or voice notes. Alerts (opt in on Settings) are sent within 24 hours of your last message; outside that window WhatsApp needs an approved template, set with `FINAI_WA_ALERT_TEMPLATE`. The tunnel's address changes every time it starts, so update the callback URL in Meta each time.
+
+**7. Web app.** In a second terminal:
 
 ```powershell
 cd web
@@ -111,7 +122,7 @@ Open http://localhost:5173 and sign in with the demo account, or create your own
 5. **Done**: budgets and goals. Monthly limits per category or for all spending, suggested from the last three months; a pace marker that follows each category's own pattern; projected month-end from the milestone 4 forecaster; an early warning scored on PakLedger for lead time and false alarms (`docs/results/budgets.md`, ADR 0009). Savings goals paced on the real monthly surplus, with projected completion date, amount needed per month, contributions and a live what-if (cut a category, save more). Regenerate with `python -m finai.evaluation budgets`.
 6. **Done**: the assistant. A Gemini agent (google-genai, `gemini-3.5-flash-lite` by default) with nine read tools and three write tools over the signed-in user's own data, scoped on the server; writes (log an expense or income, set a budget, add to a goal) become confirm cards and run only when the user confirms. Replies stream to the Assistant page with tool activity, Markdown tables and amounts in Geist Mono; English, Urdu and Roman Urdu; no investment advice. Chats are kept per user. FinAI-Bench scores it on four PakLedger personas (`docs/results/agent.md`, ADR 0010). Needs `FINAI_GEMINI_API_KEY` in `backend/.env`; run the bench with `python -m finai.evaluation agent`.
 7. **Done**: live voice. A Talk button opens a full-panel voice chat (orb that follows the mic and the voice, listening, thinking and speaking states, mute, end, live transcript, tool chips, confirm cards). Pipecat 1.18 runs inside the API: SmallWebRTC in and out, Gemini Live native audio (`gemini-4-live`), the assistant's own tools for the signed-in user, writes read back and confirmed by a spoken yes, barge-in, English and Urdu, transcripts saved to the same chat history. Scored end to end with a WebRTC client and text-to-speech clips: median 1.66 s from the end of speech to the reply (p90 2.39 s), barge-in stops in 0.59 s, 13/15 spoken FinAI-Bench tasks (`docs/results/voice.md`, ADR 0011). Run with `python -m finai.evaluation voice`. The cascaded STT-LLM-TTS comparison is not done: there is no free hosted option and a local one needs model downloads.
-8. WhatsApp channel (Meta Cloud API).
+8. **Done (waiting for the live test)**: WhatsApp channel on the Meta Cloud API. Signed, deduplicated webhook; link a number with a 6-digit code from Settings; the same assistant and tools answer in plain WhatsApp text, with Confirm and Cancel buttons for changes; forwarded bank SMS and PDF or CSV statements become a preview with Save and Discard; voice notes are transcribed by Gemini; opt-in alerts respect the 24-hour window or use an approved template. `tunnel.ps1` gives a free public HTTPS address. ADR 0012, `docs/results/whatsapp.md`.
 
 Steps that need API keys (Gemini, Meta) wait for the account owner.
 

@@ -58,11 +58,19 @@ Voice conversation
 - If you are interrupted, stop and listen; do not repeat what you already said.
 """
 
+WHATSAPP = """
+WhatsApp
+- This chat is on WhatsApp. Plain text only: no tables, no headings, no Markdown links. Use *single
+  asterisks* for bold if needed, and short lines starting with "- " for a list of at most five items.
+- Keep replies short, three or four lines; offer more instead of listing everything.
+- A proposed change shows Confirm and Cancel buttons under your message.
+"""
 
-def system_prompt(name: str, today: date, accounts, categories, voice: bool = False) -> str:
+
+def system_prompt(name: str, today: date, accounts, categories, voice: bool = False, whatsapp: bool = False) -> str:
     first = today.replace(day=1)
     last = (first - timedelta(days=1)).replace(day=1)
-    return (RULES + (VOICE if voice else "")).format(
+    return (RULES + (VOICE if voice else "") + (WHATSAPP if whatsapp else "")).format(
         today=f"{today:%A %d %B %Y} ({today.isoformat()})",
         this_month=f"{first:%B %Y}",
         last_month=f"{last:%B %Y}",

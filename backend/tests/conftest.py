@@ -21,7 +21,7 @@ def _database() -> None:
 @pytest.fixture
 def client(_database) -> TestClient:
     with get_engine().begin() as conn:
-        conn.execute(text("TRUNCATE users CASCADE"))
+        conn.execute(text("TRUNCATE users, whatsapp_messages CASCADE"))
     return TestClient(create_app())
 
 

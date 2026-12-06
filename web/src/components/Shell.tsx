@@ -11,6 +11,7 @@ import {
   Repeat,
   Search,
   Wallet,
+  Settings,
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
@@ -32,6 +33,7 @@ const NAV = [
   { to: '/goals', label: 'Goals', icon: Goal, key: '4' },
   { to: '/recurring', label: 'Bills and subscriptions', icon: Repeat, key: '5' },
   { to: '/assistant', label: 'Assistant', icon: MessageCircle, key: '6' },
+  { to: '/settings', label: 'Settings', icon: Settings, key: '7' },
 ];
 
 export function Shell() {

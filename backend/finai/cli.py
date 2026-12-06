@@ -52,8 +52,18 @@ def train_categoriser(kind: str = "tfidf") -> None:
     print(f"Trained {kind} categoriser on {len(rows)} rows; saved to {folder}")
 
 
+def whatsapp_alerts() -> None:
+    """Send opted-in WhatsApp alerts now (the API also does this every hour)."""
+    from finai.channels.whatsapp import configured, send_alerts_now
+
+    if not configured():
+        sys.exit("WhatsApp is not set up: fill the FINAI_WA_* values in backend/.env")
+    print(f"Alerts sent to {send_alerts_now()} user(s)")
+
+
 if __name__ == "__main__":
-    tasks = {"init-db": init_db, "seed-demo": seed_demo, "train-categoriser": train_categoriser}
+    tasks = {"init-db": init_db, "seed-demo": seed_demo, "train-categoriser": train_categoriser,
+             "whatsapp-alerts": whatsapp_alerts}
     args = sys.argv[1:]
     if not args or args[0] not in tasks:
         sys.exit(f"usage: python -m finai.cli [{'|'.join(tasks)}]")

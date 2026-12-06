@@ -28,9 +28,11 @@ def default_llm(min_interval: float | None = None) -> LLM | None:
                      s.gemini_min_interval_seconds if min_interval is None else min_interval)
 
 
-def assistant(session: Session, user: User, llm: LLM | None, today: date | None = None, voice: bool = False) -> Assistant:
-    """The assistant for one user. `voice=True` adds the spoken yes/no tool for pending changes."""
-    return Assistant(session, user, llm, today, VOICE_TOOLS if voice else None)
+def assistant(session: Session, user: User, llm: LLM | None, today: date | None = None, voice: bool = False,
+              channel: str = "web") -> Assistant:
+    """The assistant for one user. `voice=True` adds the spoken yes/no tool for pending changes;
+    `channel="whatsapp"` asks for short plain-text replies."""
+    return Assistant(session, user, llm, today, VOICE_TOOLS if voice else None, channel)
 
 
 __all__ = [

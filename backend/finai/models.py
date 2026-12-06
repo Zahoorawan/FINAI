@@ -358,3 +358,34 @@ class PendingAction(Base):
     status: Mapped[str] = mapped_column(String(10), default="pending")  # pending, done, cancelled, failed
     result: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = _created()
+
+
+class WhatsAppLink(Base):
+    """A FinAI account's WhatsApp number, and the code that links it ("link 123456" from WhatsApp)."""
+
+    __tablename__ = "whatsapp_links"
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    wa_id: Mapped[str | None] = mapped_column(String(32), unique=True)  # the number, digits only, once linked
+    profile_name: Mapped[str | None] = mapped_column(Text)
+    code_hash: Mapped[str | None] = mapped_column(String(64), index=True)
+    code_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    linked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_inbound_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # opens the 24-hour window
+    conversation_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("agent_conversations.id", ondelete="SET NULL"))
+    alerts: Mapped[bool] = mapped_column(Boolean, default=False)
+    alerts_sent: Mapped[list] = mapped_column(JSONB, default=list)  # keys of alerts already sent, recent ones
+    created_at: Mapped[datetime] = _created()
+
+
+class WhatsAppMessage(Base):
+    """Every message id seen from Meta, so a redelivered webhook is handled once."""
+
+    __tablename__ = "whatsapp_messages"
+
+    id: Mapped[uuid.UUID] = _pk()
+    wa_message_id: Mapped[str] = mapped_column(String(128), unique=True)
+    wa_id: Mapped[str] = mapped_column(String(32), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = _created()
