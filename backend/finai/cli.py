@@ -1,4 +1,9 @@
-"""Command line tasks: `python -m finai.cli init-db`."""
+"""Command line tasks.
+
+    python -m finai.cli init-db
+    python -m finai.cli seed-demo
+    python -m finai.cli train-categoriser [--kind tfidf|setfit]
+"""
 
 import sys
 from pathlib import Path
@@ -30,8 +35,31 @@ def seed_demo() -> None:
     print(f"Demo account ready: {DEMO_EMAIL} / {DEMO_PASSWORD} with {count} transactions")
 
 
+def train_categoriser(kind: str = "tfidf") -> None:
+    """Train the categoriser's text model on all PakLedger rows and save it under models/categoriser."""
+    from finai.categorisation import model_text
+    from finai.categorisation.text_models import SetFitTextModel, TfidfModel, save_model
+    from finai.evaluation import pakledger_rows
+    from finai.evaluation.split import few_shot
+
+    rows, note = pakledger_rows()
+    if kind == "setfit":
+        rows = few_shot(rows, 16)
+    texts = [model_text(r["merchant_raw"], r["note"] or None, r["direction"], r["channel"]) for r in rows]
+    labels = [r["category"] for r in rows]
+    model = (SetFitTextModel if kind == "setfit" else TfidfModel).train(texts, labels)
+    folder = save_model(model, rows=len(rows), data=note)
+    print(f"Trained {kind} categoriser on {len(rows)} rows; saved to {folder}")
+
+
 if __name__ == "__main__":
-    tasks = {"init-db": init_db, "seed-demo": seed_demo}
-    if len(sys.argv) != 2 or sys.argv[1] not in tasks:
+    tasks = {"init-db": init_db, "seed-demo": seed_demo, "train-categoriser": train_categoriser}
+    args = sys.argv[1:]
+    if not args or args[0] not in tasks:
         sys.exit(f"usage: python -m finai.cli [{'|'.join(tasks)}]")
-    tasks[sys.argv[1]]()
+    if args[0] == "train-categoriser" and args[1:]:
+        if args[1:2] != ["--kind"] or len(args) != 3 or args[2] not in ("tfidf", "setfit"):
+            sys.exit("usage: python -m finai.cli train-categoriser [--kind tfidf|setfit]")
+        train_categoriser(args[2])
+    else:
+        tasks[args[0]]()

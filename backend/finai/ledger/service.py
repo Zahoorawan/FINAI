@@ -15,7 +15,7 @@ from decimal import Decimal
 from sqlalchemy import extract, func, select
 from sqlalchemy.orm import Session
 
-from finai.categorisation import Categoriser
+from finai.categorisation import LOW_CONFIDENCE, Categoriser, app_categoriser
 from finai.ingestion.types import ParsedTxn
 from finai.models import Account, Category, Transaction
 
@@ -35,6 +35,7 @@ class Prepared:
     merchant_id: uuid.UUID | None
     dedupe_key: str | None
     duplicate: bool
+    category_confidence: float | None = None
 
 
 def dedupe_keys(txns: list[ParsedTxn], account_ids: list[uuid.UUID | None]) -> list[str | None]:
@@ -59,7 +60,7 @@ class Ledger:
     def __init__(self, session: Session, user_id: uuid.UUID, categoriser: Categoriser | None = None) -> None:
         self._session = session
         self._user_id = user_id
-        self._categoriser = categoriser or Categoriser(session)
+        self._categoriser = categoriser or app_categoriser(session)
 
     # ---- accounts -----------------------------------------------------------------
 
@@ -108,7 +109,8 @@ class Ledger:
         for txn, account_id, key in zip(txns, account_ids, keys, strict=True):
             cat = self._categoriser.categorise(self._user_id, txn.merchant_raw, txn.note, txn.direction, txn.channel)
             prepared.append(
-                Prepared(txn, account_id, cat.category_slug, cat.source, cat.merchant_id, key, key in existing)
+                Prepared(txn, account_id, cat.category_slug, cat.source, cat.merchant_id, key, key in existing,
+                         cat.confidence)
             )
         return prepared
 
@@ -144,6 +146,8 @@ class Ledger:
                 note=t.note,
                 merchant_id=item.merchant_id,
                 category_id=self._categoriser.category_id(item.category_slug),
+                category_source=item.category_source,
+                category_confidence=item.category_confidence,
                 balance_after=t.balance_after,
                 reference=t.reference,
                 dedupe_key=key,
@@ -157,10 +161,12 @@ class Ledger:
     def add_manual(self, txn: ParsedTxn, account_id: uuid.UUID, category_slug: str | None = None) -> Transaction:
         self._account(account_id)
         cat = self._categoriser.categorise(self._user_id, txn.merchant_raw, txn.note, txn.direction, txn.channel)
-        slug = category_slug or cat.category_slug
-        if category_slug and category_slug != cat.category_slug:
-            self._categoriser.remember(self._user_id, txn.merchant_raw, category_slug)
-        item = Prepared(txn, account_id, slug, "manual", cat.merchant_id, None, False)
+        if category_slug:
+            if category_slug != cat.category_slug:
+                self._categoriser.remember(self._user_id, txn.merchant_raw, category_slug)
+            item = Prepared(txn, account_id, category_slug, "manual", cat.merchant_id, None, False, 1.0)
+        else:
+            item = Prepared(txn, account_id, cat.category_slug, cat.source, cat.merchant_id, None, False, cat.confidence)
         return self.save([item], "manual")[0][0]
 
     def remember_category(self, merchant_raw: str | None, category_slug: str) -> None:
@@ -171,6 +177,7 @@ class Ledger:
         slug = changes.pop("category_slug", None)
         if slug:
             row.category_id = self._categoriser.category_id(slug)
+            row.category_source, row.category_confidence = "override", 1.0
             self._categoriser.remember(self._user_id, row.merchant_raw, slug)
         if "account_id" in changes:
             self._account(changes["account_id"])
@@ -199,6 +206,7 @@ class Ledger:
         search: str | None = None,
         limit: int = 100,
         offset: int = 0,
+        low_confidence: bool = False,
     ) -> list[Transaction]:
         query = select(Transaction).where(Transaction.user_id == self._user_id)
         if start:
@@ -207,6 +215,8 @@ class Ledger:
             query = query.where(Transaction.txn_date <= end)
         if category_slug:
             query = query.join(Category).where(Category.slug == category_slug)
+        if low_confidence:
+            query = query.where(Transaction.category_confidence < LOW_CONFIDENCE)
         if search:
             query = query.where(Transaction.merchant_raw.ilike(f"%{search}%") | Transaction.note.ilike(f"%{search}%"))
         query = query.order_by(Transaction.txn_date.desc(), Transaction.txn_time.desc().nulls_last(), Transaction.created_at.desc())

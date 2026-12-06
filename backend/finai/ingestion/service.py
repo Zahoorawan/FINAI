@@ -90,11 +90,13 @@ class Imports:
                 continue
             txn = ParsedTxn.from_json(row["txn"])
             slug = edit.category_slug or row["category_slug"]
+            source, confidence = row["category_source"], row.get("category_confidence")
             if edit.category_slug and edit.category_slug != row["category_slug"]:
                 self._ledger.remember_category(txn.merchant_raw, edit.category_slug)
+                source, confidence = "override", 1.0
             account = edit.account_id or (uuid.UUID(row["account_id"]) if row["account_id"] else batch.account_id)
             merchant = uuid.UUID(row["merchant_id"]) if row.get("merchant_id") else None
-            items.append(Prepared(txn, account, slug, row["category_source"], merchant, None, False))
+            items.append(Prepared(txn, account, slug, source, merchant, None, False, confidence))
         created, duplicates = self._ledger.save(items, batch.source, batch.id)
         batch.status = "committed"
         batch.summary = {**batch.summary, "created": len(created), "duplicates": duplicates}
@@ -116,6 +118,7 @@ class Imports:
                 "account_id": str(p.account_id) if p.account_id else None,
                 "category_slug": p.category_slug,
                 "category_source": p.category_source,
+                "category_confidence": p.category_confidence,
                 "merchant_id": str(p.merchant_id) if p.merchant_id else None,
                 "duplicate": p.duplicate,
             }

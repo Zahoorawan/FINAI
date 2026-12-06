@@ -1,0 +1,40 @@
+import argparse
+import sys
+from datetime import date
+from pathlib import Path
+
+from finai.evaluation import DATA_SEEDS, DATA_YEAR, RESULTS, pakledger_rows
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m finai.evaluation")
+    sub = parser.add_subparsers(dest="command", required=True)
+    cat = sub.add_parser("categoriser", help="train and score the categorisers")
+    cat.add_argument("--data", type=Path, default=None, help="PakLedger CSV export (default: generate)")
+    cat.add_argument("--no-setfit", action="store_true", help="skip SetFit (no torch)")
+    cat.add_argument("--out", type=Path, default=RESULTS)
+    sms = sub.add_parser("sms", help="SMS round trip parse rate")
+    sms.add_argument("--out", type=Path, default=RESULTS)
+    args = parser.parse_args(argv)
+
+    if args.command == "sms":
+        from finai.evaluation.sms_eval import sms_roundtrip, write_report
+
+        result = sms_roundtrip(DATA_SEEDS[:3], date(DATA_YEAR, 1, 1), date(DATA_YEAR, 12, 31))
+        path = write_report(result, args.out / "sms_parser.md")
+        print(f"{result['exact']}/{result['total']} exact ({result['rate']:.1%}); report in {path}")
+        return 0
+
+    from finai.evaluation.categoriser_eval import evaluate, write_results
+
+    rows, note = pakledger_rows(args.data)
+    results, train, test = evaluate(rows, with_setfit=not args.no_setfit)
+    summary = write_results(results, train, test, args.out, note)
+    for name, s in summary["scores"].items():
+        print(f"{name:<70} acc {s['accuracy']:.3f}  macro-F1 {s['macro_f1']:.3f}")
+    print(f"Best model: {summary['best']}. Tables in {args.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

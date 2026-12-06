@@ -56,3 +56,26 @@ export function pctChange(current: number, previous: number): number | null {
   if (!previous) return null;
   return Math.round(((current - previous) / previous) * 100);
 }
+
+/** Below this the categoriser was unsure and the user should check the row (matches the backend). */
+export const LOW_CONFIDENCE = 0.65;
+
+/** How a transaction's category was decided, in plain words. */
+export function decidedBy(source: string | null, confidence: number | null, merchant: string | null): string | null {
+  switch (source) {
+    case 'override':
+      return 'Your correction for this merchant';
+    case 'manual':
+      return 'You chose it';
+    case 'merchant':
+      return merchant ? `Known merchant: ${merchant}` : 'Known merchant';
+    case 'model':
+      return `FinAI's model, ${Math.round((confidence ?? 0) * 100)}% sure`;
+    case 'keyword':
+      return 'A word in the note or description';
+    case 'rule':
+      return 'A guess from the payment type';
+    default:
+      return null;
+  }
+}

@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 
 import { useWorkspace } from '@/components/Shell';
 import { TxnTable } from '@/components/TxnTable';
-import { Button, PageHeader, Select, Tabs } from '@/components/ui';
+import { Button, Checkbox, PageHeader, Select, Tabs } from '@/components/ui';
 import { download } from '@/lib/api';
 import { iso, money, monthRange, shiftMonth, thisMonth } from '@/lib/format';
 import { useCategories, useTransactions } from '@/lib/queries';
@@ -32,6 +32,7 @@ export default function Transactions() {
   const [query, setQuery] = useState(search);
   const [period, setPeriod] = useState<Period>((params.get('period') as Period) ?? 'quarter');
   const [category, setCategory] = useState<string | null>(params.get('category'));
+  const [unsure, setUnsure] = useState(params.get('unsure') === '1');
   const [limit, setLimit] = useState(100);
 
   useEffect(() => {
@@ -44,10 +45,14 @@ export default function Transactions() {
     if (query) next.set('q', query);
     if (period !== 'quarter') next.set('period', period);
     if (category) next.set('category', category);
+    if (unsure) next.set('unsure', '1');
     setParams(next, { replace: true });
-  }, [query, period, category, setParams]);
+  }, [query, period, category, unsure, setParams]);
 
-  const filter = useMemo(() => ({ q: query, category: category ?? undefined, limit, ...periodRange(period) }), [query, category, limit, period]);
+  const filter = useMemo(
+    () => ({ q: query, category: category ?? undefined, limit, lowConfidence: unsure, ...periodRange(period) }),
+    [query, category, limit, period, unsure],
+  );
   const txns = useTransactions(filter);
 
   const totals = useMemo(() => {
@@ -114,6 +119,17 @@ export default function Transactions() {
           ]}
         />
         <Select label="Category" value={category ?? ''} onChange={(v) => setCategory(v || null)} options={catOptions} className="w-[220px]" />
+        <label className="flex h-8 cursor-default items-center gap-2 px-1 text-[13px] text-ink-2">
+          <Checkbox
+            checked={unsure}
+            onChange={(v) => {
+              setUnsure(v);
+              setLimit(100);
+            }}
+            label="Only categories FinAI is unsure of"
+          />
+          Only unsure categories
+        </label>
         <div className="ml-auto flex items-center gap-5 text-[13px] text-ink-2">
           <span>
             <span className="num text-ink">{totals.count}</span> shown

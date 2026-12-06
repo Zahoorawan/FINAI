@@ -9,10 +9,12 @@ AI personal finance assistant for Pakistan: reads bank and wallet SMS, PDF/CSV s
 | `backend/` | Python FastAPI app, PostgreSQL via SQLAlchemy and Alembic |
 | `backend/finai/ingestion/` | SMS reader, statement reader (CSV, PDF), import preview and commit |
 | `backend/finai/ledger/` | The only writer of transactions: account matching, dedupe, summaries |
-| `backend/finai/categorisation/` | Merchant normalisation and the categoriser (override, alias, model, keyword, rule) |
+| `backend/finai/categorisation/` | Merchant normalisation and the categoriser (override, alias, model, keyword, rule) and its trained text models |
+| `backend/finai/evaluation/` | Scores FinAI against PakLedger truth: categoriser comparison, SMS round trip |
 | `web/` | Desktop web app: Vite, React, TypeScript, Tailwind, Base UI |
-| `pakledger/` | Synthetic Pakistani ledger generator and renderers (CSV, PDF; SMS next) |
-| `docs/` | ADRs and the interface design rules. `CONTEXT.md` is the glossary |
+| `pakledger/` | Synthetic Pakistani ledger generator: four personas, ~330 merchants, HIES-calibrated shares, CSV/PDF/SMS renderers, labelled dataset export |
+| `docs/` | ADRs, the interface design rules and `results/` (tables and figures for the FYP report). `CONTEXT.md` is the glossary |
+| `models/` | Trained model files, not in git (see `models/README.md`) |
 
 ## Run it on Windows
 
@@ -59,7 +61,15 @@ If PowerShell blocks `Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser
 python -m finai.cli seed-demo
 ```
 
-**4. Web app.** In a second terminal:
+**4. Categoriser model (optional).** The categoriser works without it; with it, merchants that are not in FinAI's directory are categorised by a trained text model.
+
+```powershell
+pip install -r requirements-ml.txt --extra-index-url https://download.pytorch.org/whl/cpu
+python -m finai.cli train-categoriser
+python -m finai.cli seed-demo     # re-seed so the demo account uses the model
+```
+
+**5. Web app.** In a second terminal:
 
 ```powershell
 cd web
@@ -76,8 +86,8 @@ Open http://localhost:5173 and sign in with the demo account, or create your own
 ## Milestones
 
 1. **Done**: ledger, auth, SMS paste, PDF/CSV statements with balance check, manual entry, dedupe, rule-based categoriser, desktop web app (Overview, Transactions, import review).
-2. PakLedger generator: **v1 done** (one persona, calendar with Ramadan and Eid, injected anomalies, demo seed). Next: more personas, HIES shares, ~300 merchants, SMS renderer, calibration table.
-3. Categoriser training: keyword baseline, TF-IDF + LR, SetFit, zero-shot LLM; evaluation harness.
+2. **Done**: PakLedger v2. Four personas (student, salaried, family household, freelancer), Ramadan and Eid calendar, injected anomalies, ~330 merchants, shares calibrated to HIES 2024-25 (`pakledger/CALIBRATION.md`, `python -m pakledger calibrate`), SMS renderer with a round-trip check against the SMS reader (`docs/results/sms_parser.md`), labelled dataset export (`python -m pakledger export --out ..\data\synthetic`).
+3. **Done**: categoriser training and evaluation. Leave-merchants-out split; keyword/rule baseline, TF-IDF + LR, SetFit (16-shot); zero-shot LLM is a stub waiting for a Gemini key. Results in `docs/results/categoriser.md`, choice in ADR 0006. The app shows how each category was decided and can filter rows the categoriser was unsure of.
 4. Forecasting (naive, seasonal-naive, moving average, ARIMA, Prophet, XGBoost), recurring bills, Isolation Forest anomalies.
 5. Budgets with early warnings, savings goals and what-if.
 6. Agent on Gemini with tools over read-only views and row-level security; FinAI-Bench.

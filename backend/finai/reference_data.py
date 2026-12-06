@@ -2,7 +2,10 @@
 
 Categories follow the HIES 2024-25 consumption groups. Merchants are common
 Pakistani merchant and biller names with the spellings that appear in SMS and
-statements. The list grows over the project towards ~300 entries.
+statements: FinAI's directory of well-known chains and billers. The PakLedger
+merchant pool (pakledger/merchants.py, about 330) holds every one of these under
+the same name and category, plus the long tail of local shops the trained model
+has to handle; tests/test_pakledger.py checks that the two agree.
 """
 
 # slug, display name, kind, HIES group
@@ -37,7 +40,7 @@ MERCHANTS: list[tuple[str, str, str, list[str]]] = [
     ("Imtiaz Super Market", "groceries", "supermarket", ["imtiaz", "imtiaz super market", "imtiaz mega"]),
     ("Carrefour", "groceries", "supermarket", ["carrefour", "hyperstar"]),
     ("Al-Fatah", "groceries", "supermarket", ["al-fatah", "al fatah", "alfatah"]),
-    ("Metro Cash & Carry", "groceries", "supermarket", ["metro cash", "metro c&c", "metro"]),
+    ("Metro Cash & Carry", "groceries", "supermarket", ["metro cash", "metro c&c", "metro pakistan"]),
     ("Chase Up", "groceries", "supermarket", ["chase up", "chaseup"]),
     ("Naheed Supermarket", "groceries", "supermarket", ["naheed"]),
     ("Green Valley", "groceries", "supermarket", ["green valley"]),
@@ -46,6 +49,8 @@ MERCHANTS: list[tuple[str, str, str, list[str]]] = [
     ("Utility Stores", "groceries", "supermarket", ["utility store", "usc"]),
     ("Daraz Mart", "groceries", "online grocery", ["daraz mart"]),
     ("Pandamart", "groceries", "online grocery", ["pandamart"]),
+    ("Spar", "groceries", "supermarket", ["spar"]),
+    ("Euro Store", "groceries", "supermarket", ["euro store", "eurostore"]),
     # Dining and delivery
     ("foodpanda", "dining", "food delivery", ["foodpanda", "food panda"]),
     ("Cheetay", "dining", "food delivery", ["cheetay"]),
@@ -60,6 +65,14 @@ MERCHANTS: list[tuple[str, str, str, list[str]]] = [
     ("Tehzeeb Bakers", "dining", "bakery", ["tehzeeb"]),
     ("Kababjees", "dining", "restaurant", ["kababjees"]),
     ("Monal", "dining", "restaurant", ["monal"]),
+    ("Burger Lab", "dining", "restaurant", ["burger lab", "burgerlab"]),
+    ("Optp", "dining", "restaurant", ["optp"]),
+    ("Subway", "dining", "restaurant", ["subway"]),
+    ("Nando's", "dining", "restaurant", ["nando"]),
+    ("Dunkin", "dining", "cafe", ["dunkin"]),
+    ("Cinnabon", "dining", "bakery", ["cinnabon"]),
+    ("Second Cup", "dining", "cafe", ["second cup"]),
+    ("Ranchers", "dining", "restaurant", ["ranchers"]),
     # Utilities (DISCOs and gas)
     ("K-Electric", "utilities", "electricity", ["k-electric", "kelectric", "k electric", "kesc"]),
     ("LESCO", "utilities", "electricity", ["lesco"]),
@@ -95,6 +108,11 @@ MERCHANTS: list[tuple[str, str, str, list[str]]] = [
     ("Daewoo Express", "transport", "intercity bus", ["daewoo"]),
     ("Faisal Movers", "transport", "intercity bus", ["faisal movers"]),
     ("M-Tag", "transport", "toll", ["m-tag", "mtag", "nha toll"]),
+    ("Hascol", "transport", "fuel", ["hascol"]),
+    ("Go Petroleum", "transport", "fuel", ["go petroleum"]),
+    ("PIA", "transport", "airline", ["pia", "piacl"]),
+    ("Airblue", "transport", "airline", ["airblue"]),
+    ("Pakistan Railways", "transport", "rail", ["pak railways", "pakistan railways"]),
     # Health
     ("Shaukat Khanum", "health", "hospital", ["shaukat khanum", "skmch"]),
     ("Aga Khan Hospital", "health", "hospital", ["aga khan", "akuh"]),
@@ -105,12 +123,19 @@ MERCHANTS: list[tuple[str, str, str, list[str]]] = [
     ("Servaid", "health", "pharmacy", ["servaid"]),
     ("Dawaai", "health", "pharmacy", ["dawaai"]),
     ("Sehat Kahani", "health", "telehealth", ["sehat kahani"]),
+    ("Shifa International", "health", "hospital", ["shifa international", "shifa hospital"]),
+    ("Marham", "health", "telehealth", ["marham"]),
+    ("Oladoc", "health", "telehealth", ["oladoc"]),
     # Education
     ("Abasyn University", "education", "university", ["abasyn"]),
     ("Beaconhouse", "education", "school", ["beaconhouse"]),
     ("The City School", "education", "school", ["city school"]),
     ("Coursera", "education", "online course", ["coursera"]),
     ("Udemy", "education", "online course", ["udemy"]),
+    ("LUMS", "education", "university", ["lums"]),
+    ("NUST", "education", "university", ["nust"]),
+    ("FAST NUCES", "education", "university", ["fast nuces"]),
+    ("COMSATS", "education", "university", ["comsats"]),
     # Clothing and shopping
     ("Daraz", "clothing", "marketplace", ["daraz"]),
     ("Khaadi", "clothing", "fashion", ["khaadi"]),
@@ -121,10 +146,20 @@ MERCHANTS: list[tuple[str, str, str, list[str]]] = [
     ("Bata", "clothing", "footwear", ["bata"]),
     ("Servis", "clothing", "footwear", ["servis"]),
     ("Limelight", "clothing", "fashion", ["limelight"]),
+    ("Alkaram Studio", "clothing", "fashion", ["alkaram"]),
+    ("Nishat Linen", "clothing", "fashion", ["nishat linen"]),
+    ("Bonanza Satrangi", "clothing", "fashion", ["bonanza"]),
+    ("Breakout", "clothing", "fashion", ["breakout"]),
+    ("Maria B", "clothing", "fashion", ["maria b", "maria.b"]),
+    ("Stylo", "clothing", "footwear", ["stylo"]),
+    ("Borjan", "clothing", "footwear", ["borjan"]),
     # Household
     ("Interwood", "household", "furniture", ["interwood"]),
     ("Dawlance", "household", "appliances", ["dawlance"]),
     ("Homeshopping.pk", "household", "electronics", ["homeshopping"]),
+    ("Haier Pakistan", "household", "appliances", ["haier"]),
+    ("Orient Electronics", "household", "appliances", ["orient electronics"]),
+    ("Habitt", "household", "furniture", ["habitt"]),
     # Entertainment and subscriptions
     ("Cinepax", "entertainment", "cinema", ["cinepax"]),
     ("Nueplex", "entertainment", "cinema", ["nueplex"]),
@@ -137,6 +172,9 @@ MERCHANTS: list[tuple[str, str, str, list[str]]] = [
     ("Apple", "subscriptions", "app store", ["apple.com", "itunes"]),
     ("ChatGPT", "subscriptions", "software", ["openai", "chatgpt"]),
     ("Canva", "subscriptions", "software", ["canva"]),
+    ("Microsoft 365", "subscriptions", "software", ["microsoft 365", "msft"]),
+    ("Adobe", "subscriptions", "software", ["adobe"]),
+    ("Disney Plus Hotstar", "subscriptions", "streaming", ["hotstar"]),
     # Personal care
     ("Toni & Guy", "personal_care", "salon", ["toni&guy", "toni & guy"]),
     ("Saeed Ghani", "personal_care", "cosmetics", ["saeed ghani"]),
@@ -145,6 +183,8 @@ MERCHANTS: list[tuple[str, str, str, list[str]]] = [
     ("Saylani Welfare", "charity", "charity", ["saylani"]),
     ("Akhuwat", "charity", "charity", ["akhuwat"]),
     ("Shaukat Khanum Donation", "charity", "charity", ["skmch donation"]),
+    ("The Citizens Foundation", "charity", "charity", ["the citizens foundation", "tcf"]),
+    ("Alkhidmat Foundation", "charity", "charity", ["alkhidmat", "al khidmat"]),
     # Fees
     ("Bank charges", "fees", "bank", ["sms charges", "service charges", "annual fee", "fed on", "withholding tax", "wht"]),
 ]

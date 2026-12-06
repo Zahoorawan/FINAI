@@ -116,8 +116,10 @@ def list_transactions(
     q: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=50, le=500),
     offset: int = Query(default=0, ge=0),
+    low_confidence: bool = False,
 ) -> list[TransactionOut]:
-    return [TransactionOut.of(t) for t in ledger.find(start, end, category, q, limit, offset)]
+    rows = ledger.find(start, end, category, q, limit, offset, low_confidence=low_confidence)
+    return [TransactionOut.of(t) for t in rows]
 
 
 @router.post("/transactions", response_model=TransactionOut, status_code=201, tags=["ledger"])

@@ -180,6 +180,8 @@ class Transaction(Base):
         ForeignKey("merchants.id", ondelete="SET NULL")
     )
     category_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("categories.id", ondelete="RESTRICT"))
+    category_source: Mapped[str | None] = mapped_column(String(10))
+    category_confidence: Mapped[float | None] = mapped_column(REAL)
     balance_after: Mapped[Decimal | None] = mapped_column(Money)
     reference: Mapped[str | None] = mapped_column(Text)
     anomaly_score: Mapped[float | None] = mapped_column(REAL)

@@ -1,6 +1,8 @@
 import os
 
 os.environ.setdefault("FINAI_DATABASE_URL", "postgresql+psycopg://finai:finai@localhost:5432/finai_test")
+# Tests run without the trained categoriser model unless a test passes one in.
+os.environ.setdefault("FINAI_CATEGORISER_MODEL_DIR", os.path.join(os.path.dirname(__file__), "no-model-here"))
 
 import pytest
 from fastapi.testclient import TestClient

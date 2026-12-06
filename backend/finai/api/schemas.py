@@ -106,6 +106,8 @@ class TransactionOut(BaseModel):
     note: str | None
     category_slug: str
     category_name: str
+    category_source: str | None
+    category_confidence: float | None
     created_via: str
 
     @classmethod
@@ -125,6 +127,8 @@ class TransactionOut(BaseModel):
             note=t.note,
             category_slug=t.category.slug,
             category_name=t.category.name,
+            category_source=t.category_source,
+            category_confidence=t.category_confidence,
             created_via=t.created_via,
         )
 

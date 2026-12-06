@@ -37,6 +37,9 @@ export interface Transaction {
   note: string | null;
   category_slug: string;
   category_name: string;
+  /** Which step chose the category: override, manual, merchant, model, keyword, rule. Null on older rows. */
+  category_source: string | null;
+  category_confidence: number | null;
   created_via: string;
 }
 

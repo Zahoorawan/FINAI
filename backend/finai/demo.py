@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from finai.auth.service import register
-from finai.categorisation import Categoriser
+from finai.categorisation import app_categoriser
 from finai.ingestion.types import ParsedTxn
 from finai.ledger import Ledger, Prepared
 from finai.models import User
@@ -39,7 +39,7 @@ def seed_demo(session: Session, today: date | None = None, months: int = 6, seed
 
     user = register(session, DEMO_EMAIL, DEMO_PASSWORD, "Test User")
     user.monthly_income = DEFAULT_PERSONA.monthly_income
-    categoriser = Categoriser(session)
+    categoriser = app_categoriser(session)
     ledger = Ledger(session, user.id, categoriser)
     p = DEFAULT_PERSONA
     accounts = {
@@ -64,6 +64,7 @@ def seed_demo(session: Session, today: date | None = None, months: int = 6, seed
                 parser="pakledger",
             )
             cat = categoriser.categorise(user.id, txn.merchant_raw, txn.note, txn.direction, txn.channel)
-            items.append(Prepared(txn, accounts[e.account], cat.category_slug, cat.source, cat.merchant_id, None, False))
+            items.append(Prepared(txn, accounts[e.account], cat.category_slug, cat.source, cat.merchant_id, None, False,
+                                  cat.confidence))
         created += len(ledger.save(items, source)[0])
     return created

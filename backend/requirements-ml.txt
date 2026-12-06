@@ -1,0 +1,23 @@
+# Machine-learning extras for the categoriser model and the evaluation harness.
+# The core app (requirements.txt) runs without them; the categoriser then skips the model step.
+#
+#   pip install -r requirements-ml.txt --extra-index-url https://download.pytorch.org/whl/cpu
+#
+# Pins below are the versions that load on Windows with Smart App Control on
+# (newer pandas, pyarrow and the `kernels` package that transformers 5 needs ship
+# DLLs that Smart App Control blocks). Do not let pip reinstall a compiled SQLAlchemy.
+
+# TF-IDF + logistic regression, metrics, confusion-matrix figure
+numpy>=2.0
+scikit-learn>=1.5
+joblib>=1.4
+matplotlib>=3.9
+
+# SetFit (optional: only for `--kind setfit` and the SetFit row of the evaluation)
+torch>=2.4                     # CPU wheel from the extra index above
+transformers>=4.45,<5          # 5.x needs `kernels`, whose DLL is blocked
+sentence-transformers>=3.0,<6
+setfit>=1.1
+datasets>=3.0,<4.5
+pandas>=2.2,<3                 # pandas 3.x window DLL is blocked
+pyarrow>=17,<26                # pyarrow 26 _csv DLL is blocked

@@ -24,3 +24,8 @@ uploads/
 # os
 .DS_Store
 Thumbs.db
+# generated datasets and trained models
+data/synthetic/
+models/*
+!models/README.md
+checkpoints/

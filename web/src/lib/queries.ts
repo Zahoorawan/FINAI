@@ -35,6 +35,7 @@ export interface TxnFilter {
   start?: string;
   end?: string;
   limit?: number;
+  lowConfidence?: boolean;
 }
 
 export function txnPath(f: TxnFilter) {
@@ -43,6 +44,7 @@ export function txnPath(f: TxnFilter) {
   if (f.category) p.set('category', f.category);
   if (f.start) p.set('start', f.start);
   if (f.end) p.set('end', f.end);
+  if (f.lowConfidence) p.set('low_confidence', 'true');
   p.set('limit', String(f.limit ?? 100));
   return `/transactions?${p}`;
 }

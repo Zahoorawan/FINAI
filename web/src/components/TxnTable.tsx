@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import { ApiError, del, patch } from '@/lib/api';
-import { longDate, money, shortDate } from '@/lib/format';
+import { decidedBy, LOW_CONFIDENCE, longDate, money, shortDate } from '@/lib/format';
 import { useCategories } from '@/lib/queries';
 import type { Direction, Transaction } from '@/lib/types';
 
@@ -81,7 +81,7 @@ function kindsFor(direction: Direction) {
   return direction === 'credit' ? ['income', 'transfer'] : ['expense', 'transfer'];
 }
 
-export function CategoryPicker({ txn, wide }: { txn: Transaction; wide?: boolean }) {
+export function CategoryPicker({ txn, wide, onChanged }: { txn: Transaction; wide?: boolean; onChanged?: (t: Transaction) => void }) {
   const queryClient = useQueryClient();
   const categories = useCategories();
   const [open, setOpen] = useState(false);
@@ -97,6 +97,7 @@ export function CategoryPicker({ txn, wide }: { txn: Transaction; wide?: boolean
   const change = useMutation({
     mutationFn: (slug: string) => patch<Transaction>(`/transactions/${txn.id}`, { category_slug: slug }),
     onSuccess: (t) => {
+      onChanged?.(t);
       void queryClient.invalidateQueries();
       toast.success(`Filed under ${t.category_name}`, {
         description: t.merchant ? `FinAI will use this for ${t.merchant} from now on.` : undefined,
@@ -167,8 +168,12 @@ function TxnSheet({ txn, onClose }: { txn: Transaction | null; onClose: () => vo
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const [last, setLast] = useState<Transaction | null>(null);
+  const [edited, setEdited] = useState<Transaction | null>(null);
   if (txn && txn !== last) setLast(txn);
-  const t = txn ?? last;
+  const shown = txn ?? last;
+  const t = edited && shown && edited.id === shown.id ? edited : shown;
+  const decided = t ? decidedBy(t.category_source, t.category_confidence, t.merchant) : null;
+  const unsure = t?.category_confidence != null && t.category_confidence < LOW_CONFIDENCE;
 
   const remove = useMutation({
     mutationFn: () => del(`/transactions/${t!.id}`),
@@ -207,8 +212,21 @@ function TxnSheet({ txn, onClose }: { txn: Transaction | null; onClose: () => vo
           <dl className="grid grid-cols-[120px_1fr] gap-x-4 gap-y-3 text-[13px]">
             <dt className="text-ink-3">Category</dt>
             <dd>
-              <CategoryPicker txn={t} wide />
+              <CategoryPicker txn={t} wide onChanged={setEdited} />
             </dd>
+            {decided ? (
+              <>
+                <dt className="text-ink-3">Decided by</dt>
+                <dd className="flex flex-col gap-1">
+                  <span>{decided}</span>
+                  {unsure ? (
+                    <span className="text-[12px] text-ink-3">
+                      Not sure it is right? Pick the category above and FinAI uses it for this merchant from now on.
+                    </span>
+                  ) : null}
+                </dd>
+              </>
+            ) : null}
             <dt className="text-ink-3">Account</dt>
             <dd>{t.account_name}</dd>
             <dt className="text-ink-3">Channel</dt>
