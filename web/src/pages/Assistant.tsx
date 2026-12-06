@@ -1,14 +1,17 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUp, Check, CircleDot, MessageSquarePlus, Square, Trash2, X } from 'lucide-react';
+import { ArrowUp, AudioLines, CircleDot, MessageSquarePlus, Square, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 
+import { ActionCard } from '@/components/ActionCard';
 import { Button, Notice, Skeleton } from '@/components/ui';
+import { VoiceMode } from '@/components/VoiceMode';
 import { ApiError, api, del, post } from '@/lib/api';
 import { streamChat, type AssistantAction, type ChatEvent, type ChatItem, type Conversation } from '@/lib/assistant';
 import { cx } from '@/lib/cx';
 import { Markdown } from '@/lib/markdown';
+import { useVoiceCall } from '@/lib/voice';
 
 /** Queries a confirmed change can affect, refreshed after it is saved. */
 const AFFECTED = ['transactions', 'summary', 'forecast', 'budgets', 'goals', 'recurring', 'anomalies', 'accounts'];
@@ -28,6 +31,12 @@ export default function Assistant() {
   const abort = useRef<AbortController | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const voiceStatus = useQuery({
+    queryKey: ['voice', 'status'],
+    queryFn: () => api<{ enabled: boolean; model: string; reason: string | null }>('/voice/status'),
+    retry: false,
+  });
+  const [voiceOpen, setVoiceOpen] = useState(false);
 
   // Keep the newest message in view while it streams in.
   useEffect(() => {
@@ -104,15 +113,37 @@ export default function Assistant() {
     queueMicrotask(() => void send(asked));
   }, [asked, status.data?.enabled, send, setParams]);
 
+  const saved = useCallback(
+    (action: AssistantAction) => {
+      if (action.status === 'done') {
+        toast.success('Saved', { description: action.summary });
+        for (const key of AFFECTED) void queryClient.invalidateQueries({ queryKey: [key] });
+        void queryClient.invalidateQueries({ queryKey: ['assistant', 'suggestions'] });
+      } else if (action.status === 'failed') toast.error(action.error ?? 'Could not save that');
+    },
+    [queryClient],
+  );
+  const call = useVoiceCall(saved);
+
+  const talk = () => {
+    abort.current?.abort();
+    setVoiceOpen(true);
+    void call.start(active);
+  };
+
+  const closeVoice = () => {
+    void call.end();
+    setVoiceOpen(false);
+    void queryClient.invalidateQueries({ queryKey: ['assistant', 'conversations'] });
+    // The call's transcript is in the same history; show it as a chat.
+    void open(call.conversationId ?? active);
+  };
+
   const resolve = async (action: AssistantAction, accept: boolean) => {
     try {
       const result = await post<AssistantAction>(`/assistant/actions/${action.id}`, { accept });
       setItems((prev) => prev.map((it) => (it.role === 'action' && it.action.id === action.id ? { role: 'action', action: result } : it)));
-      if (result.status === 'done') {
-        toast.success('Saved', { description: action.summary });
-        for (const key of AFFECTED) void queryClient.invalidateQueries({ queryKey: [key] });
-        void queryClient.invalidateQueries({ queryKey: ['assistant', 'suggestions'] });
-      } else if (result.status === 'failed') toast.error(result.error ?? 'Could not save that');
+      saved(result);
     } catch (e) {
       toast.error((e as ApiError).message);
     }
@@ -171,7 +202,23 @@ export default function Assistant() {
         </div>
       </aside>
 
-      <section className="flex min-w-0 flex-1 flex-col" aria-label="Chat">
+      <section className="relative flex min-w-0 flex-1 flex-col" aria-label="Chat">
+        {voiceOpen ? (
+          <VoiceMode
+            state={call.state}
+            items={call.items}
+            muted={call.muted}
+            error={call.error}
+            micLevel={call.micLevel}
+            botLevel={call.botLevel}
+            onMute={call.toggleMute}
+            onEnd={() => void call.end()}
+            onClose={closeVoice}
+            onRetry={() => void call.start(call.conversationId ?? active)}
+            onTestSound={call.testSound}
+            onResolve={call.resolve}
+          />
+        ) : null}
         <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto" aria-live="polite">
           <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-8 pt-7 pb-6">
             {empty ? (
@@ -217,14 +264,25 @@ export default function Assistant() {
               <Button kind="secondary" className="size-9 px-0" aria-label="Stop" onClick={() => abort.current?.abort()}>
                 <Square size={13} fill="currentColor" />
               </Button>
-            ) : (
-              <Button kind="primary" className="size-9 px-0" aria-label="Send" disabled={!draft.trim() || !enabled} onClick={() => void send(draft)}>
+            ) : draft.trim() ? (
+              <Button kind="primary" className="size-9 px-0" aria-label="Send" disabled={!enabled} onClick={() => void send(draft)}>
                 <ArrowUp size={16} />
+              </Button>
+            ) : (
+              <Button
+                kind="primary"
+                className="h-9 px-3"
+                icon={<AudioLines size={16} />}
+                disabled={!voiceStatus.data?.enabled}
+                title={voiceStatus.data?.enabled ? 'Talk to FinAI out loud' : voiceStatus.data?.reason ?? 'Voice is not available'}
+                onClick={talk}
+              >
+                Talk
               </Button>
             )}
           </div>
           <p className="mt-2 px-1 text-[12px] text-ink-3">
-            Enter sends, Shift+Enter starts a new line. Changes are saved only after you confirm them. No investment advice.
+            Enter sends, Shift+Enter starts a new line. Talk starts a voice chat. Changes are saved only after you confirm them. No investment advice.
           </p>
         </div>
       </section>
@@ -278,42 +336,6 @@ function Item({ item, onResolve }: { item: ChatItem; onResolve: (a: AssistantAct
   return (
     <div className="max-w-full text-ink">
       <Markdown text={item.text} />
-    </div>
-  );
-}
-
-function ActionCard({ action, onResolve }: { action: AssistantAction; onResolve: (a: AssistantAction, accept: boolean) => Promise<void> }) {
-  const [working, setWorking] = useState<'yes' | 'no' | null>(null);
-  const act = async (accept: boolean) => {
-    setWorking(accept ? 'yes' : 'no');
-    await onResolve(action, accept);
-    setWorking(null);
-  };
-  return (
-    <div className="card flex items-center gap-4 border-l-2 border-margin px-4 py-3">
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[12px] text-ink-3">
-          {action.status === 'pending' ? 'Waiting for you' : action.status === 'done' ? 'Saved' : action.status === 'cancelled' ? 'Cancelled' : 'Not saved'}
-        </span>
-        <span className={cx('text-[14px]', action.status === 'cancelled' && 'text-ink-3 line-through')}>
-          <Markdown text={action.summary} />
-        </span>
-        {action.status === 'failed' && action.error ? <span className="text-[13px] text-negative">{action.error}</span> : null}
-      </div>
-      {action.status === 'pending' ? (
-        <div className="flex shrink-0 gap-1.5">
-          <Button kind="ghost" busy={working === 'no'} disabled={working !== null} onClick={() => void act(false)}>
-            Cancel
-          </Button>
-          <Button kind="primary" icon={<Check size={15} />} busy={working === 'yes'} disabled={working !== null} onClick={() => void act(true)}>
-            Confirm
-          </Button>
-        </div>
-      ) : action.status === 'done' ? (
-        <Check size={18} className="shrink-0 text-accent" aria-label="Saved" />
-      ) : (
-        <X size={18} className="shrink-0 text-ink-3" aria-hidden />
-      )}
     </div>
   );
 }

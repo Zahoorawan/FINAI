@@ -16,7 +16,8 @@ AI personal finance assistant for Pakistan: reads bank and wallet SMS, PDF/CSV s
 | `backend/finai/budgets/` | Monthly limits, the category's own pace, early warning (on track, watch, likely over, over), suggested limits |
 | `backend/finai/goals/` | Savings goals: progress from the real monthly surplus, completion date, what-if (pure functions) |
 | `backend/finai/agent/` | The assistant: Gemini agent, user-scoped tools, confirm-before-write actions, chat history, starter questions |
-| `backend/finai/evaluation/` | Scores FinAI against PakLedger truth: categoriser, SMS round trip, forecasts, recurring, anomalies, budgets, FinAI-Bench |
+| `backend/finai/voice/` | Live voice: Pipecat pipeline with Gemini Live native audio over SmallWebRTC, the assistant's own tools, spoken confirmations |
+| `backend/finai/evaluation/` | Scores FinAI against PakLedger truth: categoriser, SMS round trip, forecasts, recurring, anomalies, budgets, FinAI-Bench, live voice |
 | `web/` | Desktop web app: Vite, React, TypeScript, Tailwind, Base UI |
 | `pakledger/` | Synthetic Pakistani ledger generator: four personas, ~330 merchants, HIES-calibrated shares, CSV/PDF/SMS renderers, labelled dataset export |
 | `docs/` | ADRs, the interface design rules and `results/` (tables and figures for the FYP report). `CONTEXT.md` is the glossary |
@@ -75,7 +76,15 @@ python -m finai.cli train-categoriser
 python -m finai.cli seed-demo     # re-seed so the demo account uses the model
 ```
 
-**5. Web app.** In a second terminal:
+**5. Voice chat (optional).** The Talk button on the Assistant page needs Pipecat in the backend venv and the same `FINAI_GEMINI_API_KEY`:
+
+```powershell
+pip install -r requirements-voice.txt
+```
+
+Restart the API, open Assistant, press **Talk** and allow the microphone. Speak in English or Urdu; FinAI answers out loud, you can talk over it to interrupt, and a change (log an expense, set a budget, add to a goal) is read back and saved only when you say yes or press Confirm. The call's transcript stays in the chat history.
+
+**6. Web app.** In a second terminal:
 
 ```powershell
 cd web
@@ -101,7 +110,7 @@ Open http://localhost:5173 and sign in with the demo account, or create your own
 4. **Done**: forecasting, recurring bills, unusual activity. Rolling-origin backtest of naive, seasonal-naive, moving-average and monthly-profile baselines, SARIMA, Prophet, LightGBM and XGBoost with payday and Ramadan/Eid features; results in `docs/results/forecasting.md`, choice in ADR 0007. Bills and subscriptions page with due dates, price changes, confirm and dismiss; Overview projection with an 80% band and an Unusual activity panel; flagged rows marked in Transactions. Recurring and anomaly results in `docs/results/recurring.md` and `anomalies.md`, ADR 0008. Regenerate with `python -m finai.evaluation forecasting|recurring|anomalies`.
 5. **Done**: budgets and goals. Monthly limits per category or for all spending, suggested from the last three months; a pace marker that follows each category's own pattern; projected month-end from the milestone 4 forecaster; an early warning scored on PakLedger for lead time and false alarms (`docs/results/budgets.md`, ADR 0009). Savings goals paced on the real monthly surplus, with projected completion date, amount needed per month, contributions and a live what-if (cut a category, save more). Regenerate with `python -m finai.evaluation budgets`.
 6. **Done**: the assistant. A Gemini agent (google-genai, `gemini-3.5-flash-lite` by default) with nine read tools and three write tools over the signed-in user's own data, scoped on the server; writes (log an expense or income, set a budget, add to a goal) become confirm cards and run only when the user confirms. Replies stream to the Assistant page with tool activity, Markdown tables and amounts in Geist Mono; English, Urdu and Roman Urdu; no investment advice. Chats are kept per user. FinAI-Bench scores it on four PakLedger personas (`docs/results/agent.md`, ADR 0010). Needs `FINAI_GEMINI_API_KEY` in `backend/.env`; run the bench with `python -m finai.evaluation agent`.
-7. Live voice with Gemini Live in Pipecat; cascaded STT-LLM-TTS for comparison.
+7. **Done**: live voice. A Talk button opens a full-panel voice chat (orb that follows the mic and the voice, listening, thinking and speaking states, mute, end, live transcript, tool chips, confirm cards). Pipecat 1.18 runs inside the API: SmallWebRTC in and out, Gemini Live native audio (`gemini-4-live`), the assistant's own tools for the signed-in user, writes read back and confirmed by a spoken yes, barge-in, English and Urdu, transcripts saved to the same chat history. Scored end to end with a WebRTC client and text-to-speech clips: median 1.66 s from the end of speech to the reply (p90 2.39 s), barge-in stops in 0.59 s, 13/15 spoken FinAI-Bench tasks (`docs/results/voice.md`, ADR 0011). Run with `python -m finai.evaluation voice`. The cascaded STT-LLM-TTS comparison is not done: there is no free hosted option and a local one needs model downloads.
 8. WhatsApp channel (Meta Cloud API).
 
 Steps that need API keys (Gemini, Meta) wait for the account owner.

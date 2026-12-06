@@ -25,7 +25,17 @@ def main(argv: list[str] | None = None) -> int:
     agent.add_argument("--limit", type=int, default=None, help="run only the first N tasks")
     agent.add_argument("--personas", default=None, help="comma-separated persona keys (default: all four)")
     agent.add_argument("--interval", type=float, default=5.0, help="seconds between model requests (free tier)")
+    voice = sub.add_parser("voice", help="live voice: latency, barge-in, spoken FinAI-Bench tasks (Gemini Live, test database)")
+    voice.add_argument("--out", type=Path, default=RESULTS)
+    voice.add_argument("--interval", type=float, default=4.0, help="seconds between calls (free tier)")
+    voice.add_argument("--barge", type=int, default=3, help="barge-in trials")
     args = parser.parse_args(argv)
+
+    if args.command == "voice":
+        from finai.evaluation.voice_eval import evaluate as evaluate_voice
+
+        print(evaluate_voice(args.out, args.interval, args.barge))
+        return 0
 
     if args.command == "agent":
         from finai.evaluation.agent_bench import evaluate as evaluate_agent

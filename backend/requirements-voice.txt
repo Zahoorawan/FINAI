@@ -1,0 +1,3 @@
+# Live voice (milestone 7): Pipecat with Gemini Live native audio over SmallWebRTC.
+-r requirements.txt
+pipecat-ai[google,webrtc]==1.18.0

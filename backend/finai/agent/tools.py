@@ -49,6 +49,11 @@ class Tool:
 # ---- small helpers --------------------------------------------------------------------------
 
 
+def _squash(column):
+    """A text column lower-cased with everything but letters and digits removed (in PostgreSQL)."""
+    return func.lower(func.regexp_replace(column, "[^[:alnum:]]", "", "g"))
+
+
 def rs(value: float | Decimal | str) -> str:
     v = float(value)
     return f"Rs {v:,.0f}" if abs(v - round(v)) < 0.005 else f"Rs {v:,.2f}"
@@ -179,9 +184,15 @@ class Toolbox:
         if args.get("category"):
             q = q.where(Category.id == self.category(args["category"]).id)
         if args.get("merchant"):
-            like = f"%{args['merchant']}%"
-            q = q.where(or_(Transaction.merchant_raw.ilike(like), Merchant.canonical_name.ilike(like),
-                            Transaction.note.ilike(like)))
+            name = str(args["merchant"])
+            like = f"%{name}%"
+            found = [Transaction.merchant_raw.ilike(like), Merchant.canonical_name.ilike(like), Transaction.note.ilike(like)]
+            # Spoken or typed names lose punctuation and spaces ("Al Fatah", "alfatah" for Al-Fatah).
+            squashed = "".join(ch for ch in name.lower() if ch.isalnum())
+            if len(squashed) >= 3:
+                found += [_squash(Transaction.merchant_raw).like(f"%{squashed}%"),
+                          _squash(Merchant.canonical_name).like(f"%{squashed}%")]
+            q = q.where(or_(*found))
         direction = args.get("direction") or "debit"
         if direction in ("debit", "credit"):
             q = q.where(Transaction.direction == direction)

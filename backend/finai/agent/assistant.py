@@ -166,8 +166,11 @@ class Assistant:
                                        summary=summary, status="pending")
                 self._session.add(action)
                 self._session.flush()
+            spoken = ANSWER_CHANGE in self._tools  # a voice call: the user answers out loud
             return {"status": "waiting for the user to confirm", "summary": summary,
-                    "instruction": "Nothing is saved yet. Tell the user in one line what you prepared and that "
+                    "instruction": "Nothing is saved yet. Read it back in one short sentence and ask if you should "
+                                   "save it; then call answer_pending_change with their answer." if spoken else
+                                   "Nothing is saved yet. Tell the user in one line what you prepared and that "
                                    "they can confirm or cancel it below."}, action
         except ToolError as exc:
             return {"error": str(exc)}, None

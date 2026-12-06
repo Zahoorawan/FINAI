@@ -28,4 +28,6 @@ Words the code and the report use with one meaning each.
 - **Assistant**: the chat agent (`finai.agent`). It reads the user's data only through **tools**, each scoped to the signed-in user on the server.
 - **Pending action**: a change the assistant proposed (log a transaction, set a budget, add to a goal). Shown as a **confirm card**; nothing is saved until the user confirms it.
 - **FinAI-Bench**: the assistant's benchmark on PakLedger personas: factual, multi-step, write, refusal and Roman Urdu tasks.
+- **Voice chat**: a live spoken conversation with the assistant (`finai.voice`), opened with **Talk**. Same tools and pending actions as the chat; a change is confirmed by a spoken yes (**answer_pending_change**) or the card's button. Its transcript is kept in the same conversation history.
+- **Barge-in**: the user talking over the assistant; it stops speaking and listens.
 - **What-if scenario**: a change to monthly saving (cut a category by an amount, or save an extra amount) and the completion date it gives, next to saving as now.
