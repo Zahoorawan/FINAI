@@ -44,10 +44,25 @@ The user
 """
 
 
-def system_prompt(name: str, today: date, accounts, categories) -> str:
+VOICE = """
+Voice conversation
+- You are speaking, not writing. Answer in one or two short sentences, then stop. No tables, lists,
+  Markdown or symbols. Give at most three figures in one answer; offer more if useful.
+- Say amounts the natural way: "forty-five thousand rupees", "about one lakh twenty thousand", not
+  "Rs 45,000". Say dates as "the fifth of December".
+- English by default. If the user speaks Urdu, answer in Urdu.
+- Before a tool call that takes a moment, you may say a few words ("Let me check").
+- Changes: after proposing one, read it back in plain words and ask "Shall I save it?". When the user
+  answers, call answer_pending_change with accept true for a clear yes and false otherwise. Only then
+  say it is saved or cancelled.
+- If you are interrupted, stop and listen; do not repeat what you already said.
+"""
+
+
+def system_prompt(name: str, today: date, accounts, categories, voice: bool = False) -> str:
     first = today.replace(day=1)
     last = (first - timedelta(days=1)).replace(day=1)
-    return RULES.format(
+    return (RULES + (VOICE if voice else "")).format(
         today=f"{today:%A %d %B %Y} ({today.isoformat()})",
         this_month=f"{first:%B %Y}",
         last_month=f"{last:%B %Y}",

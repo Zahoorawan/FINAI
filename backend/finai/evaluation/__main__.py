@@ -20,7 +20,19 @@ def main(argv: list[str] | None = None) -> int:
                        ("anomalies", "anomaly detection against PakLedger's injected anomalies"),
                        ("budgets", "budget early warning: lead time and false alarms")):
         sub.add_parser(name, help=text).add_argument("--out", type=Path, default=RESULTS)
+    agent = sub.add_parser("agent", help="FinAI-Bench: the assistant on PakLedger personas (live Gemini, test database)")
+    agent.add_argument("--out", type=Path, default=RESULTS)
+    agent.add_argument("--limit", type=int, default=None, help="run only the first N tasks")
+    agent.add_argument("--personas", default=None, help="comma-separated persona keys (default: all four)")
+    agent.add_argument("--interval", type=float, default=5.0, help="seconds between model requests (free tier)")
     args = parser.parse_args(argv)
+
+    if args.command == "agent":
+        from finai.evaluation.agent_bench import evaluate as evaluate_agent
+
+        personas = args.personas.split(",") if args.personas else None
+        print(evaluate_agent(args.out, args.limit, personas, args.interval))
+        return 0
 
     if args.command == "forecasting":
         from finai.evaluation.forecast_eval import run, write

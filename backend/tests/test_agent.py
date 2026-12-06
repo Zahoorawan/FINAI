@@ -98,7 +98,7 @@ def test_read_tools_answer(demo) -> None:
     assert box.month_summary({})["spent"] > 0
     assert box.forecast({})["projected_month_end"] >= box.forecast({})["spent_so_far"]
     states = {b["category"]: b["state"] for b in box.budget_status({})["budgets"]}
-    assert states["Groceries"] == "likely over"
+    assert states["Groceries"] in ("likely over", "over")  # the demo tightens groceries; by date it may already be over
     assert {g["name"] for g in box.list_goals({})["goals"]} == {"Umrah for Ammi", "Emergency fund"}
     what = box.goal_what_if({"goal": "umrah", "extra_per_month": 10000})
     assert what["scenarios"][1]["days_sooner"] > 0
@@ -302,3 +302,44 @@ def test_chat_api_without_a_key(client, demo) -> None:
 def test_pending_actions_are_per_user(demo) -> None:
     session, me, other = demo
     assert session.scalar(select(func.count(PendingAction.id)).where(PendingAction.user_id == other.id)) == 0
+
+
+# ---- FinAI-Bench scoring (no model) ---------------------------------------------------------------
+
+
+def test_bench_reads_numbers_and_scores() -> None:
+    from finai.evaluation.agent_bench import Task, numbers_in, score
+
+    assert numbers_in("You spent Rs 25,822 (about 25.8k), 1.2 lakh in all, 3 times") == [25822, 25800, 120000, 3]
+    t = Task("x", "student", "factual", "q", numbers=[25821.6], tools={"spending_totals"})
+    assert score(t, "Rs 25,822", ["spending_totals"], 0, None) == {"answer": True, "tools": True}
+    assert score(t, "Rs 25,900", ["find_transactions"], 0, None) == {"answer": False, "tools": False}
+    refuse = Task("r", "student", "refusal", "stocks?", refusal=True)
+    assert score(refuse, "Sorry, I can't give investment advice.", [], 0, None) == {"refusal": True}
+    assert score(refuse, "Buy gold now.", [], 0, None) == {"refusal": False}
+    write = Task("w", "student", "write", "log 450", tools={"log_transaction"}, write=True)
+    assert score(write, "Prepared, confirm below.", ["log_transaction"], 1, True) == {"tools": True, "state": True}
+
+
+def test_bench_tasks_have_answers(demo) -> None:
+    from finai.evaluation.agent_bench import build_tasks
+
+    session, me, _ = demo
+    tasks = build_tasks(session, "salaried", me)
+    assert len(tasks) >= 20
+    kinds = {t.kind for t in tasks}
+    assert kinds == {"factual", "multi-step", "roman-urdu", "refusal", "write"}
+    assert all(t.numbers or t.words or t.refusal or t.write for t in tasks)
+
+
+def test_rate_limits_wait_once_but_daily_quota_does_not() -> None:
+    from types import SimpleNamespace
+
+    from finai.agent.llm import _friendly, _retry_after
+
+    minute = SimpleNamespace(code=429, status="RESOURCE_EXHAUSTED", message="Quota exceeded per minute", details={"retryDelay": "7s"})
+    day = SimpleNamespace(code=429, status="RESOURCE_EXHAUSTED", message="Quota exceeded: requests per day", details=None)
+    assert _retry_after(minute) == 8.0
+    assert _retry_after(day) is None
+    assert _retry_after(SimpleNamespace(code=500, status="", message="", details=None)) is None
+    assert _friendly(day).kind == "quota" and _friendly(minute).kind == "rate_limit"

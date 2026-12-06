@@ -10,6 +10,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from pakledger.generator import DEFAULT_PERSONA, Generator
+from pakledger.personas import Persona
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -36,17 +37,22 @@ def _months_back(today: date, months: int) -> date:
 
 
 def seed_demo(session: Session, today: date | None = None, months: int = 6, seed: int = 7) -> int:
+    return seed_persona(session, DEMO_EMAIL, DEMO_PASSWORD, "Test User", DEFAULT_PERSONA, today, months, seed)[1]
+
+
+def seed_persona(session: Session, email: str, password: str, full_name: str, p: Persona,
+                 today: date | None = None, months: int = 6, seed: int = 7) -> tuple[User, int]:
+    """(Re)create an account filled with one PakLedger persona's months, bills, alerts, budgets and goals."""
     today = today or date.today()
-    existing = session.scalar(select(User).where(User.email == DEMO_EMAIL))
+    existing = session.scalar(select(User).where(User.email == email))
     if existing:
         session.delete(existing)
         session.flush()
 
-    user = register(session, DEMO_EMAIL, DEMO_PASSWORD, "Test User")
-    user.monthly_income = DEFAULT_PERSONA.monthly_income
+    user = register(session, email, password, full_name)
+    user.monthly_income = p.monthly_income
     categoriser = app_categoriser(session)
     ledger = Ledger(session, user.id, categoriser)
-    p = DEFAULT_PERSONA
     accounts = {
         "bank": ledger.add_account("bank", p.bank, p.bank_last4).id,
         "wallet": ledger.add_account("wallet", p.wallet, p.wallet_last4).id,
@@ -76,7 +82,7 @@ def seed_demo(session: Session, today: date | None = None, months: int = 6, seed
     recurring_bills(session, user.id).refresh(today)
     alerts(session, user.id).refresh(today)
     _plans(session, user.id, today)
-    return created
+    return user, created
 
 
 def _plans(session: Session, user_id, today: date) -> None:

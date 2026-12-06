@@ -15,7 +15,8 @@ AI personal finance assistant for Pakistan: reads bank and wallet SMS, PDF/CSV s
 | `backend/finai/anomalies/` | Unusual activity: rules and Isolation Forest, each flag with a reason |
 | `backend/finai/budgets/` | Monthly limits, the category's own pace, early warning (on track, watch, likely over, over), suggested limits |
 | `backend/finai/goals/` | Savings goals: progress from the real monthly surplus, completion date, what-if (pure functions) |
-| `backend/finai/evaluation/` | Scores FinAI against PakLedger truth: categoriser, SMS round trip, forecasts, recurring, anomalies |
+| `backend/finai/agent/` | The assistant: Gemini agent, user-scoped tools, confirm-before-write actions, chat history, starter questions |
+| `backend/finai/evaluation/` | Scores FinAI against PakLedger truth: categoriser, SMS round trip, forecasts, recurring, anomalies, budgets, FinAI-Bench |
 | `web/` | Desktop web app: Vite, React, TypeScript, Tailwind, Base UI |
 | `pakledger/` | Synthetic Pakistani ledger generator: four personas, ~330 merchants, HIES-calibrated shares, CSV/PDF/SMS renderers, labelled dataset export |
 | `docs/` | ADRs, the interface design rules and `results/` (tables and figures for the FYP report). `CONTEXT.md` is the glossary |
@@ -51,7 +52,7 @@ py -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
 pip install -e ..\pakledger
-copy .env.example .env      # then set FINAI_JWT_SECRET to a long random string
+copy .env.example .env      # then set FINAI_JWT_SECRET, and FINAI_GEMINI_API_KEY for the assistant
 python -m finai.cli init-db
 uvicorn finai.main:app --reload
 ```
@@ -99,7 +100,7 @@ Open http://localhost:5173 and sign in with the demo account, or create your own
 3. **Done**: categoriser training and evaluation. Leave-merchants-out split; keyword/rule baseline, TF-IDF + LR, SetFit (16-shot); zero-shot LLM is a stub waiting for a Gemini key. Results in `docs/results/categoriser.md`, choice in ADR 0006. The app shows how each category was decided and can filter rows the categoriser was unsure of.
 4. **Done**: forecasting, recurring bills, unusual activity. Rolling-origin backtest of naive, seasonal-naive, moving-average and monthly-profile baselines, SARIMA, Prophet, LightGBM and XGBoost with payday and Ramadan/Eid features; results in `docs/results/forecasting.md`, choice in ADR 0007. Bills and subscriptions page with due dates, price changes, confirm and dismiss; Overview projection with an 80% band and an Unusual activity panel; flagged rows marked in Transactions. Recurring and anomaly results in `docs/results/recurring.md` and `anomalies.md`, ADR 0008. Regenerate with `python -m finai.evaluation forecasting|recurring|anomalies`.
 5. **Done**: budgets and goals. Monthly limits per category or for all spending, suggested from the last three months; a pace marker that follows each category's own pattern; projected month-end from the milestone 4 forecaster; an early warning scored on PakLedger for lead time and false alarms (`docs/results/budgets.md`, ADR 0009). Savings goals paced on the real monthly surplus, with projected completion date, amount needed per month, contributions and a live what-if (cut a category, save more). Regenerate with `python -m finai.evaluation budgets`.
-6. Agent on Gemini with tools over read-only views and row-level security; FinAI-Bench.
+6. **Done**: the assistant. A Gemini agent (google-genai, `gemini-3.5-flash-lite` by default) with nine read tools and three write tools over the signed-in user's own data, scoped on the server; writes (log an expense or income, set a budget, add to a goal) become confirm cards and run only when the user confirms. Replies stream to the Assistant page with tool activity, Markdown tables and amounts in Geist Mono; English, Urdu and Roman Urdu; no investment advice. Chats are kept per user. FinAI-Bench scores it on four PakLedger personas (`docs/results/agent.md`, ADR 0010). Needs `FINAI_GEMINI_API_KEY` in `backend/.env`; run the bench with `python -m finai.evaluation agent`.
 7. Live voice with Gemini Live in Pipecat; cascaded STT-LLM-TTS for comparison.
 8. WhatsApp channel (Meta Cloud API).
 

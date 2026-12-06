@@ -472,7 +472,8 @@ _PERIOD = {
 _FILTERS = {
     **_PERIOD,
     "category": {"type": "string", "description": "Category slug or name, e.g. groceries"},
-    "merchant": {"type": "string", "description": "Text to match in the merchant, description or note"},
+    "merchant": {"type": "string", "description": "Only when the user names a shop, app or payee: text to match in "
+                 "the merchant, description or note. Leave out for category questions."},
     "direction": {"type": "string", "enum": ["debit", "credit", "both"],
                   "description": "debit = money out (default), credit = money in"},
     "min_amount": {"type": "number"},
@@ -534,6 +535,15 @@ TOOLS: list[Tool] = [
 ]
 TOOL_BY_NAME = {t.name: t for t in TOOLS}
 
+# Voice only: a confirm card cannot be pressed while talking, so the user answers out loud.
+ANSWER_CHANGE = Tool(
+    "answer_pending_change",
+    "Call after reading a proposed change back to the user and hearing their answer: accept=true when they "
+    "clearly said yes (yes, haan, ji, theek hai, kar do), false when they said no or want something different.",
+    {"type": "object", "properties": {"accept": {"type": "boolean"}}, "required": ["accept"]},
+)
+VOICE_TOOLS = [*TOOLS, ANSWER_CHANGE]
+
 
 def _when(a: dict) -> str:
     start, end = a.get("start"), a.get("end")
@@ -561,4 +571,5 @@ ACTIVITY: dict[str, Callable[[dict], str]] = {
     "log_transaction": lambda a: "Prepared a transaction for you to confirm",
     "set_budget": lambda a: "Prepared a budget change for you to confirm",
     "add_goal_contribution": lambda a: "Prepared a goal contribution for you to confirm",
+    "answer_pending_change": lambda a: "Saved the change you confirmed" if a.get("accept") else "Cancelled the change",
 }

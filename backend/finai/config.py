@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     gemini_fallback_model: str = "gemini-3.8-flash"  # used when the main model fails or is overloaded
     gemini_timeout_seconds: float = 30.0
     gemini_min_interval_seconds: float = 0.0  # spacing between requests; FinAI-Bench raises it for the free tier
+    # Live voice (milestone 7): Gemini Live native audio, free tier. Voices: Kore, Charon, Puck, Aoede, ...
+    gemini_live_model: str = "gemini-4-live"
+    gemini_live_voice: str = "Kore"
+    gemini_live_api_version: str = "v1alpha"  # the Live API (bidiGenerateContent) answers 404 on v1beta and v1 for this key
     categoriser_model_dir: Path = Path(__file__).resolve().parents[2] / "models" / "categoriser"
 
 

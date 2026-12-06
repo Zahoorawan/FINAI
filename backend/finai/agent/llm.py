@@ -10,6 +10,7 @@ thought signatures for tool calling. `ScriptedLLM` replays fixed turns for tests
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 import uuid
@@ -109,7 +110,7 @@ class GeminiLLM:
                           for k in c.get("calls", [])]
                 if parts:
                     out.append(t.Content(role="model", parts=parts))
-            elif e.role == "tool":
+            elif e.role == "tool" and c.get("results"):
                 out.append(t.Content(role="user", parts=[
                     t.Part.from_function_response(name=r["name"], response=r["response"], id=r.get("id"))
                     for r in c.get("results", [])]))
@@ -126,7 +127,8 @@ class GeminiLLM:
             temperature=0.2,
         )
 
-    def stream(self, system: str, history: Sequence[Entry], tools: Sequence[Tool]) -> Iterator[str | Turn]:
+    def stream(self, system: str, history: Sequence[Entry], tools: Sequence[Tool], retried: bool = False
+               ) -> Iterator[str | Turn]:
         from google.genai import errors
 
         contents, config = self._contents(history), self._config(system, tools)
@@ -157,12 +159,29 @@ class GeminiLLM:
                 retry = exc.code in (500, 502, 503, 504) and not got_output and i + 1 < len(models)
                 if retry:
                     continue
+                wait = _retry_after(exc)
+                if wait is not None and not got_output and not retried:
+                    retried = True  # one wait-and-retry for a per-minute limit; a daily quota is final
+                    time.sleep(wait)
+                    yield from self.stream(system, history, tools, retried=True)
+                    return
                 raise _friendly(exc) from exc
             except Exception as exc:  # network timeouts surface as httpx errors
                 if not got_output and i + 1 < len(models) and "timed out" in str(exc).lower():
                     continue
                 raise LLMError("The assistant could not reach Gemini just now. Please try again in a moment.",
                                "unavailable") from exc
+
+
+def _retry_after(exc) -> float | None:
+    """Seconds to wait before retrying a per-minute rate limit (429), or None when it should not be retried."""
+    if exc.code != 429:
+        return None
+    text = f"{exc.status or ''} {exc.message or ''} {exc.details or ''}".lower()
+    if "per day" in text or "perday" in text or "daily" in text:
+        return None
+    m = re.search(r"retry(?:delay)?[^0-9]{0,12}(\d+(?:\.\d+)?)s", text)
+    return min(30.0, float(m.group(1)) + 1) if m else 15.0
 
 
 def _friendly(exc) -> LLMError:

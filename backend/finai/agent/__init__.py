@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from finai.agent.assistant import Assistant, AssistantError, action_view
 from finai.agent.llm import LLM, Entry, GeminiLLM, LLMError, ScriptedLLM, ToolCall, Turn
 from finai.agent.suggest import starters
-from finai.agent.tools import TOOL_BY_NAME, TOOLS, Tool, Toolbox, ToolError
+from finai.agent.tools import ANSWER_CHANGE, TOOL_BY_NAME, TOOLS, VOICE_TOOLS, Tool, Toolbox, ToolError
 from finai.config import get_settings
 from finai.models import User
 
@@ -28,11 +28,12 @@ def default_llm(min_interval: float | None = None) -> LLM | None:
                      s.gemini_min_interval_seconds if min_interval is None else min_interval)
 
 
-def assistant(session: Session, user: User, llm: LLM | None, today: date | None = None) -> Assistant:
-    return Assistant(session, user, llm, today)
+def assistant(session: Session, user: User, llm: LLM | None, today: date | None = None, voice: bool = False) -> Assistant:
+    """The assistant for one user. `voice=True` adds the spoken yes/no tool for pending changes."""
+    return Assistant(session, user, llm, today, VOICE_TOOLS if voice else None)
 
 
 __all__ = [
-    "LLM", "TOOLS", "TOOL_BY_NAME", "Assistant", "AssistantError", "Entry", "GeminiLLM", "LLMError", "ScriptedLLM",
+    "ANSWER_CHANGE", "LLM", "TOOLS", "VOICE_TOOLS", "TOOL_BY_NAME", "Assistant", "AssistantError", "Entry", "GeminiLLM", "LLMError", "ScriptedLLM",
     "Tool", "ToolCall", "ToolError", "Toolbox", "Turn", "action_view", "assistant", "default_llm", "starters",
 ]

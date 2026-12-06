@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 
 from finai.agent.llm import LLM, Entry, LLMError, Turn
 from finai.agent.prompt import system_prompt
-from finai.agent.tools import TOOL_BY_NAME, TOOLS, Tool, Toolbox, ToolError
+from finai.agent.tools import ANSWER_CHANGE, TOOL_BY_NAME, TOOLS, Tool, Toolbox, ToolError
 from finai.models import ChatMessage, Conversation, PendingAction, User
 
 MAX_STEPS = 6  # model calls per user message
@@ -103,7 +103,7 @@ class Assistant:
             self._session.add(convo)
             self._session.flush()
         yield {"type": "conversation", "id": str(convo.id), "title": convo.title}
-        self._add(convo, "user", {"text": text})
+        self.record(convo, "user", {"text": text})
         self._session.commit()
 
         if self._llm is None:
@@ -130,26 +130,30 @@ class Assistant:
             calls = [c for c in turn.calls if c.name]
             activities = [TOOL_BY_NAME[c.name].activity(c.args) if c.name in TOOL_BY_NAME else "Tried an unknown tool"
                           for c in calls]
-            msg = self._add(convo, "model", {"text": turn.text, "calls": [c.__dict__ for c in calls],
+            msg = self.record(convo, "model", {"text": turn.text, "calls": [c.__dict__ for c in calls],
                                              "activities": activities, "model": turn.model}, turn.raw)
             last_id = msg.id
             if not calls:
                 break
             results, action_ids = [], []
             for call, label in zip(calls, activities, strict=True):
-                response, action = self._run(convo, call.name, call.args)
+                response, action = self.call_tool(convo, call.name, call.args)
                 results.append({"id": call.id, "name": call.name, "response": response})
                 yield {"type": "activity", "label": label}
                 if action is not None:
                     action_ids.append(str(action.id))
                     yield {"type": "confirm", "action": action_view(action)}
-            self._add(convo, "tool", {"results": results, "actions": action_ids})
+            self.record(convo, "tool", {"results": results, "actions": action_ids})
             self._session.commit()
         convo.updated_at = func.now()
         self._session.commit()
         yield {"type": "done", "message_id": str(last_id) if last_id else None}
 
-    def _run(self, convo: Conversation, name: str, args: dict) -> tuple[dict, PendingAction | None]:
+    def call_tool(self, convo: Conversation, name: str, args: dict) -> tuple[dict, PendingAction | None]:
+        """Run one tool call for this user: a read answers, a write becomes a pending action.
+        Shared by the text loop and the voice session."""
+        if name == ANSWER_CHANGE.name and ANSWER_CHANGE in self._tools:
+            return self._answer_spoken(convo, bool((args or {}).get("accept"))), None
         tool = TOOL_BY_NAME.get(name)
         if tool is None or tool not in self._tools:
             return {"error": f"There is no tool called {name}."}, None
@@ -172,6 +176,23 @@ class Assistant:
 
     # ---- confirm cards ------------------------------------------------------------------------
 
+    def pending(self, convo: Conversation) -> PendingAction | None:
+        return self._session.scalars(
+            select(PendingAction).where(PendingAction.conversation_id == convo.id, PendingAction.status == "pending")
+            .order_by(PendingAction.created_at.desc())).first()
+
+    def _answer_spoken(self, convo: Conversation, accept: bool) -> dict:
+        """Voice: the user said yes or no to the change just read back to them."""
+        action = self.pending(convo)
+        if action is None:
+            return {"error": "There is no change waiting for an answer."}
+        view = self.resolve(action.id, accept)
+        if view["status"] == "done":
+            return {"status": "saved", "summary": view["summary"]}
+        if view["status"] == "cancelled":
+            return {"status": "cancelled, nothing saved", "summary": view["summary"]}
+        return {"status": "failed", "error": view.get("error")}
+
     def resolve(self, action_id: uuid.UUID, accept: bool) -> dict:
         a = self._session.get(PendingAction, action_id)
         if a is None or a.user_id != self._user.id:
@@ -181,22 +202,22 @@ class Assistant:
         convo = self.conversation(a.conversation_id)
         if not accept:
             a.status = "cancelled"
-            self._add(convo, "note", {"text": f"The user cancelled: {a.summary}. Nothing was saved."})
+            self.record(convo, "note", {"text": f"The user cancelled: {a.summary}. Nothing was saved."})
         else:
             try:
                 with self._session.begin_nested():
                     a.result = self._box.apply(a.tool, a.args)
                 a.status = "done"
-                self._add(convo, "note", {"text": f"The user confirmed and FinAI saved: {a.summary}."})
+                self.record(convo, "note", {"text": f"The user confirmed and FinAI saved: {a.summary}."})
             except (ToolError, ValueError, LookupError) as exc:
                 a.status, a.result = "failed", {"error": str(exc)}
-                self._add(convo, "note", {"text": f"Saving failed: {a.summary}. {exc}"})
+                self.record(convo, "note", {"text": f"Saving failed: {a.summary}. {exc}"})
         self._session.commit()
         return action_view(a)
 
     # ---- storage ------------------------------------------------------------------------------
 
-    def _add(self, convo: Conversation, role: str, content: dict, raw: dict | None = None) -> ChatMessage:
+    def record(self, convo: Conversation, role: str, content: dict, raw: dict | None = None) -> ChatMessage:
         seq = (self._session.scalar(select(func.max(ChatMessage.seq)).where(ChatMessage.conversation_id == convo.id))
                or 0) + 1
         msg = ChatMessage(conversation_id=convo.id, seq=seq, role=role, content=content, raw=raw)

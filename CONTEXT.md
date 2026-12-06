@@ -25,4 +25,7 @@ Words the code and the report use with one meaning each.
 - **Chance of going over**: the share of the last six months in which spending after this day of the month would take this month over the limit.
 - **Goal**: a target amount by a target date. **Saved** is its starting amount plus **contributions** (typed in, or a transfer picked from the ledger).
 - **Monthly surplus**: average income minus spending over the last three complete months; transfers between own accounts are neither. Goals that still need money share it equally.
+- **Assistant**: the chat agent (`finai.agent`). It reads the user's data only through **tools**, each scoped to the signed-in user on the server.
+- **Pending action**: a change the assistant proposed (log a transaction, set a budget, add to a goal). Shown as a **confirm card**; nothing is saved until the user confirms it.
+- **FinAI-Bench**: the assistant's benchmark on PakLedger personas: factual, multi-step, write, refusal and Roman Urdu tasks.
 - **What-if scenario**: a change to monthly saving (cut a category by an amount, or save an extra amount) and the completion date it gives, next to saving as now.
