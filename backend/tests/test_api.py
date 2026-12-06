@@ -101,3 +101,11 @@ def test_delete_account_removes_data(auth_client) -> None:
     auth_client.post(f"/api/imports/{preview['id']}/commit", json={"edits": []})
     assert auth_client.delete("/api/me").status_code == 204
     assert auth_client.get("/api/me").status_code == 401
+
+
+def test_get_single_transaction(auth_client) -> None:
+    preview = auth_client.post("/api/imports/sms", json={"text": SMS}).json()
+    auth_client.post(f"/api/imports/{preview['id']}/commit", json={"edits": []})
+    first = auth_client.get("/api/transactions").json()[0]
+    assert auth_client.get(f"/api/transactions/{first['id']}").json()["amount"] == first["amount"]
+    assert auth_client.get("/api/transactions/export.csv").status_code == 200

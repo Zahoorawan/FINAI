@@ -100,7 +100,7 @@ _ACCOUNT = re.compile(
     r"(?P<tok>[\dxX*.]*\d{3,4})\b",
     re.I,
 )
-_MASKED = re.compile(r"[*xX.]{2,}(?P<tok>\d{3,4})\b")
+_MASKED = re.compile(r"(?<![\d*xX.])[*xX.]{2,}(?P<tok>\d{3,4})\b")
 _REFERENCE = re.compile(
     r"\b(?:ref(?:erence)?|tid|trx\.?\s?id|txn\.?\s?id|transaction\s?id|stan|rrn)\s*(?:no\.?|#|id)?\s*[:#.]?\s*"
     r"(?P<ref>[A-Z0-9-]*\d[A-Z0-9-]{3,})",

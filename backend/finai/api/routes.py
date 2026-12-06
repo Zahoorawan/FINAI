@@ -141,6 +141,30 @@ def add_transaction(body: TransactionIn, ledger: UserLedger, session: DbSession)
     return TransactionOut.of(row)
 
 
+@router.get("/transactions/export.csv", tags=["ledger"])
+def export_csv(ledger: UserLedger) -> Response:
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["date", "time", "account", "direction", "amount", "category", "merchant", "note", "channel", "source"])
+    offset = 0
+    while batch := ledger.find(limit=500, offset=offset):
+        for t in batch:
+            o = TransactionOut.of(t)
+            writer.writerow([o.txn_date, o.txn_time or "", o.account_name, o.direction, o.amount,
+                             o.category_name, o.merchant or "", o.note or "", o.channel, o.created_via])
+        offset += len(batch)
+    return Response(out.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="finai-transactions.csv"'})
+
+
+@router.get("/transactions/{txn_id}", response_model=TransactionOut, tags=["ledger"])
+def get_transaction(txn_id: uuid.UUID, ledger: UserLedger) -> TransactionOut:
+    try:
+        return TransactionOut.of(ledger.get(txn_id))
+    except NotFound as exc:
+        raise _not_found(exc) from exc
+
+
 @router.patch("/transactions/{txn_id}", response_model=TransactionOut, tags=["ledger"])
 def update_transaction(txn_id: uuid.UUID, body: TransactionPatch, ledger: UserLedger, session: DbSession) -> TransactionOut:
     try:
@@ -162,22 +186,6 @@ def delete_transaction(txn_id: uuid.UUID, ledger: UserLedger, session: DbSession
         raise _not_found(exc) from exc
     session.commit()
     return Response(status_code=204)
-
-
-@router.get("/transactions/export.csv", tags=["ledger"])
-def export_csv(ledger: UserLedger) -> Response:
-    out = io.StringIO()
-    writer = csv.writer(out)
-    writer.writerow(["date", "time", "account", "direction", "amount", "category", "merchant", "note", "channel", "source"])
-    offset = 0
-    while batch := ledger.find(limit=500, offset=offset):
-        for t in batch:
-            o = TransactionOut.of(t)
-            writer.writerow([o.txn_date, o.txn_time or "", o.account_name, o.direction, o.amount,
-                             o.category_name, o.merchant or "", o.note or "", o.channel, o.created_via])
-        offset += len(batch)
-    return Response(out.getvalue(), media_type="text/csv",
-                    headers={"Content-Disposition": 'attachment; filename="finai-transactions.csv"'})
 
 
 @router.get("/summary/month", tags=["insights"])

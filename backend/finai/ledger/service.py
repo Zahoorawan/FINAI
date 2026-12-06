@@ -91,8 +91,12 @@ class Ledger:
 
     def ensure_account_for(self, txn: ParsedTxn) -> uuid.UUID:
         wallets = {"JazzCash", "Easypaisa", "SadaPay", "NayaPay"}
-        kind = "wallet" if txn.institution in wallets else "bank"
-        return self.add_account(kind, txn.institution or "Unknown bank", txn.account_hint).id
+        if txn.institution:
+            kind = "wallet" if txn.institution in wallets else "bank"
+            return self.add_account(kind, txn.institution, txn.account_hint).id
+        if txn.channel == "card":
+            return self.add_account("card", "Card", txn.account_hint).id
+        return self.add_account("bank", "Bank account", txn.account_hint).id
 
     # ---- writes -------------------------------------------------------------------
 

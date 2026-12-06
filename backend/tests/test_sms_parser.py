@@ -125,3 +125,9 @@ def test_split_messages_on_blank_lines() -> None:
 
 def test_classify_plain_chat_is_unknown() -> None:
     assert classify("Kal milte hain inshallah") == "unknown"
+
+
+def test_masked_phone_number_is_not_an_account() -> None:
+    result = read_sms("JazzCash: You have sent Rs 1,500.00 to Ahmed Khan 0300****567 on 06-Dec-2026.", TODAY)
+    assert result.txn is not None
+    assert result.txn.account_hint is None
