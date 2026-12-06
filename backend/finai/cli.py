@@ -20,8 +20,18 @@ def init_db() -> None:
     print("Database ready")
 
 
+def seed_demo() -> None:
+    from finai.demo import DEMO_EMAIL, DEMO_PASSWORD
+    from finai.demo import seed_demo as run
+
+    with _session_factory()() as session:
+        count = run(session)
+        session.commit()
+    print(f"Demo account ready: {DEMO_EMAIL} / {DEMO_PASSWORD} with {count} transactions")
+
+
 if __name__ == "__main__":
-    tasks = {"init-db": init_db}
+    tasks = {"init-db": init_db, "seed-demo": seed_demo}
     if len(sys.argv) != 2 or sys.argv[1] not in tasks:
         sys.exit(f"usage: python -m finai.cli [{'|'.join(tasks)}]")
     tasks[sys.argv[1]]()

@@ -9,7 +9,7 @@ __pycache__/
 venv/
 *.egg-info/
 .pytest_cache/
-# node / expo
+# node
 node_modules/
 .expo/
 dist/

@@ -24,6 +24,7 @@ CATEGORIES: list[tuple[str, str, str, str | None]] = [
     ("charity", "Charity and zakat", "expense", None),
     ("fees", "Bank fees and charges", "expense", "Miscellaneous goods and services"),
     ("cash", "Cash withdrawal", "transfer", None),
+    ("transfer_own", "Between your accounts", "transfer", None),
     ("other", "Other", "expense", None),
     ("salary", "Salary", "income", None),
     ("income_other", "Other income", "income", None),
@@ -151,7 +152,8 @@ MERCHANTS: list[tuple[str, str, str, list[str]]] = [
 # Roman Urdu and English notes that point at a category on their own.
 NOTE_KEYWORDS: dict[str, list[str]] = {
     "rent": ["kiraya", "kiraaya", "rent", "house rent"],
-    "family": ["ammi", "abbu", "ammi ko", "abbu ko", "bhai", "behen", "baji", "ghar", "family", "nani", "dadi"],
+    "family": ["ammi", "abbu", "ammi ko", "abbu ko", "bhai", "behen", "baji", "ghar", "family", "nani", "dadi", "eidi"],
+    "transfer_own": ["own account", "own wallet", "self transfer", "to own", "from own"],
     "charity": ["zakat", "sadqa", "sadaqah", "khairat", "donation", "masjid", "fitrana"],
     "groceries": ["sabzi", "doodh", "milk", "atta", "grocery", "ration", "kiryana", "karyana"],
     "dining": ["khana", "lunch", "dinner", "biryani", "chai", "restaurant"],

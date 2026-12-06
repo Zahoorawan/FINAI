@@ -30,7 +30,7 @@ class Categorisation:
 
 def _word_pattern(phrases: list[str]) -> re.Pattern[str]:
     ordered = sorted({p.strip().lower() for p in phrases if p.strip()}, key=len, reverse=True)
-    return re.compile(r"(?<!\w)(" + "|".join(re.escape(p) for p in ordered) + r")(?!\w)")
+    return re.compile(r"(?<!\w)(" + "|".join(re.escape(p) for p in ordered) + r")(?:'?s)?(?!\w)")
 
 
 class Categoriser:
@@ -85,7 +85,8 @@ class Categoriser:
         keyword = self._keyword_re.search(text.lower()) if text else None
         if keyword:
             slug = self._keyword_to_slug[keyword.group(1)]
-            if (direction == "credit") == (slug in ("salary", "income_other", "transfer_in")):
+            either_way = slug in ("transfer_own", "cash")
+            if either_way or (direction == "credit") == (slug in ("salary", "income_other", "transfer_in")):
                 return Categorisation(slug, "keyword", 0.7, merchant_id, merchant_name)
 
         return Categorisation(self._rule(direction, channel), "rule", 0.3, merchant_id, merchant_name)

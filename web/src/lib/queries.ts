@@ -1,0 +1,51 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+
+import { api } from './api';
+import { monthRange, shiftMonth, type Month } from './format';
+import type { Account, Category, MonthSummary, MonthTotal, Transaction } from './types';
+
+export const useCategories = () => useQuery({ queryKey: ['categories'], queryFn: () => api<Category[]>('/categories'), staleTime: Infinity });
+
+export const useAccounts = () => useQuery({ queryKey: ['accounts'], queryFn: () => api<Account[]>('/accounts') });
+
+export const useMonthSummary = (m: Month) =>
+  useQuery({
+    queryKey: ['summary', 'month', m.year, m.month],
+    queryFn: () => api<MonthSummary>(`/summary/month?year=${m.year}&month=${m.month}`),
+    placeholderData: keepPreviousData,
+  });
+
+/** Daily expense totals for a month and the month before, for the pace chart. */
+export const useDaily = (m: Month) =>
+  useQuery({
+    queryKey: ['summary', 'daily', m.year, m.month],
+    queryFn: () => {
+      const start = monthRange(shiftMonth(m, -1)).start;
+      return api<Record<string, string>>(`/summary/daily?start=${start}&end=${monthRange(m).end}`);
+    },
+    placeholderData: keepPreviousData,
+  });
+
+export const useMonths = (count = 6) =>
+  useQuery({ queryKey: ['summary', 'months', count], queryFn: () => api<MonthTotal[]>(`/summary/months?count=${count}`) });
+
+export interface TxnFilter {
+  q?: string;
+  category?: string;
+  start?: string;
+  end?: string;
+  limit?: number;
+}
+
+export function txnPath(f: TxnFilter) {
+  const p = new URLSearchParams();
+  if (f.q) p.set('q', f.q);
+  if (f.category) p.set('category', f.category);
+  if (f.start) p.set('start', f.start);
+  if (f.end) p.set('end', f.end);
+  p.set('limit', String(f.limit ?? 100));
+  return `/transactions?${p}`;
+}
+
+export const useTransactions = (f: TxnFilter) =>
+  useQuery({ queryKey: ['transactions', f], queryFn: () => api<Transaction[]>(txnPath(f)), placeholderData: keepPreviousData });

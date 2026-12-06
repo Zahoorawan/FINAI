@@ -232,7 +232,10 @@ class Ledger:
 
         def income(y: int, m: int) -> Decimal:
             return self._session.scalar(
-                select(func.coalesce(func.sum(Transaction.amount), 0)).where(
+                select(func.coalesce(func.sum(Transaction.amount), 0))
+                .join(Category, Transaction.category_id == Category.id)
+                .where(
+                    Category.kind == "income",
                     Transaction.user_id == self._user_id,
                     extract("year", Transaction.txn_date) == y,
                     extract("month", Transaction.txn_date) == m,
@@ -266,6 +269,39 @@ class Ledger:
             "cash_withdrawn": str(current.get("cash", (None, None, Decimal(0)))[2]),
             "categories": categories,
         }
+
+    def daily_spend(self, start: date, end: date) -> dict[str, str]:
+        """Expense total per day between two dates (inclusive), for charts."""
+        rows = self._session.execute(
+            select(Transaction.txn_date, func.sum(Transaction.amount))
+            .join(Category, Transaction.category_id == Category.id)
+            .where(
+                Transaction.user_id == self._user_id,
+                Transaction.direction == "debit",
+                Category.kind == "expense",
+                Transaction.txn_date >= start,
+                Transaction.txn_date <= end,
+            )
+            .group_by(Transaction.txn_date)
+        ).all()
+        return {d.isoformat(): str(total) for d, total in rows}
+
+    def monthly_totals(self, months: int) -> list[dict]:
+        """Spending and income for the last N months, oldest first."""
+        month = func.date_trunc("month", Transaction.txn_date)
+        rows = self._session.execute(
+            select(month, Category.kind, func.sum(Transaction.amount))
+            .join(Category, Transaction.category_id == Category.id)
+            .where(Transaction.user_id == self._user_id, Category.kind.in_(("expense", "income")))
+            .group_by(month, Category.kind)
+        ).all()
+        totals: dict[str, dict] = {}
+        for m, kind, total in rows:
+            key = m.date().isoformat()[:7]
+            entry = totals.setdefault(key, {"month": key, "spent": Decimal(0), "income": Decimal(0)})
+            entry["spent" if kind == "expense" else "income"] += total
+        ordered = sorted(totals.values(), key=lambda e: e["month"])[-months:]
+        return [{"month": e["month"], "spent": str(e["spent"]), "income": str(e["income"])} for e in ordered]
 
     # ---- helpers ------------------------------------------------------------------
 

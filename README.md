@@ -10,13 +10,13 @@ AI personal finance assistant for Pakistan: reads bank and wallet SMS, PDF/CSV s
 | `backend/finai/ingestion/` | SMS reader, statement reader (CSV, PDF), import preview and commit |
 | `backend/finai/ledger/` | The only writer of transactions: account matching, dedupe, summaries |
 | `backend/finai/categorisation/` | Merchant normalisation and the categoriser (override, alias, model, keyword, rule) |
-| `app/` | Expo (React Native) app, run as a web app now; Android later |
+| `web/` | Desktop web app: Vite, React, TypeScript, Tailwind, Base UI |
 | `pakledger/` | Synthetic Pakistani ledger generator and renderers (CSV, PDF; SMS next) |
 | `docs/` | ADRs and the interface design rules. `CONTEXT.md` is the glossary |
 
 ## Run it on Windows
 
-You need Python 3.12 or newer, Node.js 22 LTS, and PostgreSQL 16 (either Docker Desktop or the normal Windows installer).
+You need Python 3.12 or newer, Node.js 22 or newer, and PostgreSQL 16 (either Docker Desktop or the normal Windows installer).
 
 **1. Database.** With Docker Desktop, from this folder:
 
@@ -53,21 +53,30 @@ The API runs at http://localhost:8000 and its interactive docs at http://localho
 
 If PowerShell blocks `Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
 
-**3. App.** In a second terminal:
+**3. Demo account (development only).** Creates `test@gmail.com` / `12345678` with six months of synthetic PakLedger data. Running it again resets that account.
 
 ```powershell
-cd app
-npm install
-copy .env.example .env
-npx expo start --web
+python -m finai.cli seed-demo
 ```
 
-Open http://localhost:8081, create an account, then use **Add transactions** to paste SMS or upload a statement.
+**4. Web app.** In a second terminal:
+
+```powershell
+cd web
+npm install
+npm run dev
+```
+
+Open http://localhost:5173 and sign in with the demo account, or create your own. The web app forwards `/api` to the backend on port 8000.
+
+**Shortcut.** After the first setup, `.\start.ps1` from this folder starts the API and the web app in two windows and opens the browser.
+
+**Windows notes.** If Smart App Control blocks a compiled Python module, install SQLAlchemy without its C extension (`$env:DISABLE_SQLALCHEMY_CEXT=1; pip install --no-binary sqlalchemy sqlalchemy`) and keep `C:\Program Files\PostgreSQL\16\bin` on `PATH` so psycopg finds `libpq.dll`. `start.ps1` adds it for you.
 
 ## Milestones
 
-1. **Done**: ledger, auth, SMS paste, PDF/CSV statements with balance check, manual entry, dedupe, rule-based categoriser, Home and Transactions screens.
-2. PakLedger generator v1 (personas, HIES shares, calendar, ~300 merchants, SMS and PDF renderers) and the calibration table.
+1. **Done**: ledger, auth, SMS paste, PDF/CSV statements with balance check, manual entry, dedupe, rule-based categoriser, desktop web app (Overview, Transactions, import review).
+2. PakLedger generator: **v1 done** (one persona, calendar with Ramadan and Eid, injected anomalies, demo seed). Next: more personas, HIES shares, ~300 merchants, SMS renderer, calibration table.
 3. Categoriser training: keyword baseline, TF-IDF + LR, SetFit, zero-shot LLM; evaluation harness.
 4. Forecasting (naive, seasonal-naive, moving average, ARIMA, Prophet, XGBoost), recurring bills, Isolation Forest anomalies.
 5. Budgets with early warnings, savings goals and what-if.

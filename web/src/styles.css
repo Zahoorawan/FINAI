@@ -1,0 +1,224 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+/*
+ * FinAI tokens. Direction: calm, exact, a little warm — the khata, a shop's
+ * ruled ledger. Warm paper neutrals, one ledger-green accent, a red margin
+ * rule as the single signature detail. See docs/DESIGN.md.
+ */
+@theme {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+
+  --color-desk: #f1ece3; /* app background behind the main panel */
+  --color-page: #faf8f4; /* main panel */
+  --color-card: #fffefb;
+  --color-raised: #f3eee6; /* hover rows, inputs */
+  --color-ink: #1f1b16;
+  --color-ink-2: #5e554a;
+  --color-ink-3: #7b7266;
+  --color-line: rgb(31 27 22 / 0.08);
+  --color-line-strong: rgb(31 27 22 / 0.14);
+  --color-accent: #1a7f52;
+  --color-accent-hover: #146642;
+  --color-accent-soft: rgb(26 127 82 / 0.1);
+  --color-series-2: #4f6fb0;
+  --color-margin: #d9897b;
+  --color-negative: #b42318;
+  --color-negative-soft: rgb(180 35 24 / 0.08);
+  --color-warning: #9a6700;
+  --color-warning-soft: rgb(154 103 0 / 0.1);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --shadow-card: 0 1px 2px rgb(31 27 22 / 0.04), 0 0 0 1px rgb(31 27 22 / 0.06);
+  --shadow-float: 0 12px 32px -8px rgb(31 27 22 / 0.18), 0 0 0 1px rgb(31 27 22 / 0.08);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-desk font-sans text-[14px] leading-5 text-ink;
+    font-feature-settings: 'ss01', 'cv11';
+  }
+  ::selection {
+    background: rgb(26 127 82 / 0.18);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  button {
+    cursor: default;
+  }
+}
+
+@layer components {
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+
+  .card {
+    @apply rounded-xl bg-card;
+    box-shadow: var(--shadow-card);
+  }
+
+  /* The khata margin rule: a thin red line down a ledger table. */
+  .ledger {
+    background-image: linear-gradient(var(--color-margin), var(--color-margin));
+    background-size: 1px 100%;
+    background-position: 88px 0;
+    background-repeat: no-repeat;
+  }
+
+  .btn {
+    @apply inline-flex h-9 items-center justify-center gap-2 rounded-lg px-3.5 text-[14px] font-medium whitespace-nowrap select-none;
+    transition:
+      background-color 150ms ease,
+      box-shadow 150ms ease,
+      transform 120ms var(--ease-out);
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .btn:disabled {
+    @apply opacity-50;
+  }
+  .btn-primary {
+    @apply bg-accent text-white;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 2px rgb(20 102 66 / 0.3);
+  }
+  .btn-secondary {
+    @apply bg-card text-ink;
+    box-shadow: var(--shadow-card);
+  }
+  .btn-ghost {
+    @apply text-ink-2;
+  }
+  @media (hover: hover) {
+    .btn-primary:hover:not(:disabled) {
+      @apply bg-accent-hover;
+    }
+    .btn-secondary:hover:not(:disabled) {
+      @apply bg-raised;
+    }
+    .btn-ghost:hover:not(:disabled) {
+      @apply bg-raised text-ink;
+    }
+  }
+
+  .input {
+    @apply h-9 w-full rounded-lg bg-card px-3 text-[14px] text-ink placeholder:text-ink-3;
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+    transition: box-shadow 150ms ease;
+  }
+  .input:focus {
+    outline: none;
+    box-shadow:
+      inset 0 0 0 1px var(--color-accent),
+      0 0 0 3px var(--color-accent-soft);
+  }
+  textarea.input {
+    @apply h-auto py-2.5 leading-6;
+  }
+
+  .kbd {
+    @apply inline-flex h-5 min-w-5 items-center justify-center rounded px-1 font-mono text-[11px] text-ink-3;
+    box-shadow: inset 0 0 0 1px var(--color-line-strong), 0 1px 0 var(--color-line-strong);
+  }
+
+  .row-hover {
+    transition: background-color 120ms ease;
+  }
+  @media (hover: hover) {
+    .row-hover:hover {
+      @apply bg-raised/60;
+    }
+  }
+
+  /* Popups from Base UI: enter from 0.96 at the trigger, exit the same way. */
+  .pop {
+    transform-origin: var(--transform-origin);
+    transition:
+      opacity 160ms var(--ease-out),
+      transform 160ms var(--ease-out);
+  }
+  .pop[data-starting-style],
+  .pop[data-ending-style] {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  .dialog {
+    transition:
+      opacity 200ms var(--ease-out),
+      transform 200ms var(--ease-out);
+  }
+  .dialog[data-starting-style],
+  .dialog[data-ending-style] {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.97);
+  }
+
+  .scrim {
+    @apply fixed inset-0 bg-ink/25;
+    transition: opacity 200ms var(--ease-out);
+  }
+  .scrim[data-starting-style],
+  .scrim[data-ending-style] {
+    opacity: 0;
+  }
+
+  .sheet {
+    transition: transform 320ms var(--ease-drawer);
+  }
+  .sheet[data-starting-style],
+  .sheet[data-ending-style] {
+    transform: translateX(100%);
+  }
+
+  .skeleton {
+    @apply rounded-md bg-raised;
+    animation: pulse-soft 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse-soft {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-property: opacity, background-color, box-shadow !important;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.rise {
+  animation: rise 420ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    animation: none;
+  }
+}

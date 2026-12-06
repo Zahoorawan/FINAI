@@ -194,6 +194,18 @@ def month_summary(ledger: UserLedger, year: int | None = None, month: int | None
     return ledger.month_summary(year or today.year, month or today.month)
 
 
+@router.get("/summary/daily", tags=["insights"])
+def daily_summary(ledger: UserLedger, start: date, end: date) -> dict[str, str]:
+    if (end - start).days > 400:
+        raise HTTPException(422, "Ask for at most about a year at a time")
+    return ledger.daily_spend(start, end)
+
+
+@router.get("/summary/months", tags=["insights"])
+def months_summary(ledger: UserLedger, count: int = Query(default=6, ge=1, le=24)) -> list[dict]:
+    return ledger.monthly_totals(count)
+
+
 # ---- imports -------------------------------------------------------------------------
 
 
