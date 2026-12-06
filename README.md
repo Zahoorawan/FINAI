@@ -86,7 +86,11 @@ Open http://localhost:5173 and sign in with the demo account, or create your own
 
 **Shortcut.** After the first setup, `.\start.ps1` from this folder starts the API and the web app in two windows and opens the browser.
 
-**Windows notes.** If Smart App Control blocks a compiled Python module, install SQLAlchemy without its C extension (`$env:DISABLE_SQLALCHEMY_CEXT=1; pip install --no-binary sqlalchemy sqlalchemy`) and keep `C:\Program Files\PostgreSQL\16\bin` on `PATH` so psycopg finds `libpq.dll`. `start.ps1` adds it for you.
+**Windows notes.** The default install (compiled SQLAlchemy, `psycopg[binary]`, and in the ML extras Prophet and current pandas, pyarrow, statsmodels and transformers) needs Smart App Control off (Windows Security, App & browser control), because it blocks DLLs from unsigned wheels. Smart App Control cannot be turned back on without resetting Windows, so if you keep it on:
+
+- install SQLAlchemy without its C extension: `$env:DISABLE_SQLALCHEMY_CEXT=1; pip install --no-binary sqlalchemy sqlalchemy`;
+- if `psycopg-binary` is blocked, uninstall it and keep `C:\Program Files\PostgreSQL\16\bin` on `PATH` so psycopg uses the server's `libpq.dll` (`start.ps1` adds it either way);
+- in the ML extras, skip Prophet and use the upper bounds noted in `requirements-ml.txt`. The app itself runs on `requirements.txt` alone.
 
 ## Milestones
 

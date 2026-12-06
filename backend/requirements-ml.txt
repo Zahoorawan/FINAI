@@ -3,9 +3,10 @@
 #
 #   pip install -r requirements-ml.txt --extra-index-url https://download.pytorch.org/whl/cpu
 #
-# Pins below are the versions that load on Windows with Smart App Control on
-# (newer pandas, pyarrow and the `kernels` package that transformers 5 needs ship
-# DLLs that Smart App Control blocks). Do not let pip reinstall a compiled SQLAlchemy.
+# Tested with Smart App Control off: transformers 5.26, sentence-transformers 6.3, datasets 5.2,
+# pandas 3.1, pyarrow 26.0, statsmodels 0.15, Prophet 1.5 give the same evaluation results as the
+# older versions. With Smart App Control on, several of their DLLs are blocked; the upper bounds in
+# the comments are the last versions that load there (see the README's Windows notes).
 
 # TF-IDF + logistic regression, metrics, confusion-matrix figure
 numpy>=2.0
@@ -15,15 +16,15 @@ matplotlib>=3.9
 
 # SetFit (optional: only for `--kind setfit` and the SetFit row of the evaluation)
 torch>=2.4                     # CPU wheel from the extra index above
-transformers>=4.45,<5          # 5.x needs `kernels`, whose DLL is blocked
-sentence-transformers>=3.0,<6
+transformers>=4.45             # Smart App Control on: <5 (5.x needs `kernels`, whose DLL is blocked)
+sentence-transformers>=3.0     # Smart App Control on: <6
 setfit>=1.1
-datasets>=3.0,<4.5
-pandas>=2.2,<3                 # pandas 3.x window DLL is blocked
-pyarrow>=17,<26                # pyarrow 26 _csv DLL is blocked
+datasets>=3.0                  # Smart App Control on: <4.5
+pandas>=2.2                    # Smart App Control on: <3 (window DLL blocked)
+pyarrow>=17                    # Smart App Control on: <26 (_csv DLL blocked)
 
 # Forecasting backtest (milestone 4). The app projects with the monthly-profile baseline and needs none of them.
 lightgbm>=4.5                  # compared in the backtest
 xgboost>=2.1                   # compared in the backtest
-statsmodels>=0.14,<0.15        # SARIMA; 0.15's _univariate DLL is blocked
-prophet>=1.1                   # compared in the backtest; its Stan backend loads tbb.dll, blocked while Smart App Control is on
+statsmodels>=0.14              # SARIMA; Smart App Control on: <0.15 (_univariate DLL blocked)
+prophet>=1.1                   # compared in the backtest; Smart App Control on: skip (Stan loads tbb.dll)

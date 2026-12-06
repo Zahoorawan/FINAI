@@ -8,9 +8,9 @@ Split: leave-merchants-out with seed 13. About a quarter of the merchants and pa
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | Keyword + rule | - | 28.9% | 42.7% | 56.8% | - | - | no training |
 | Merchant directory + keyword + rule (milestone 1) | - | 63.5% | 71.3% | 75.6% | - | - | no training |
-| TF-IDF + LR | 12182 | 64.2% | 61.4% | 100.0% | 8.6 | 0.08 |  |
-| TF-IDF + LR, 16-shot | 352 | 42.9% | 56.5% | 72.7% | 0.2 | 0.08 | same rows as SetFit |
-| SetFit MiniLM-L12, 16-shot | 352 | 46.6% | 48.8% | 65.9% | 589.1 | 8.59 | paraphrase-multilingual-MiniLM-L12-v2 |
+| TF-IDF + LR | 12182 | 64.2% | 61.4% | 100.0% | 7.6 | 0.07 |  |
+| TF-IDF + LR, 16-shot | 352 | 42.9% | 56.5% | 72.7% | 0.3 | 0.10 | same rows as SetFit |
+| SetFit MiniLM-L12, 16-shot | 352 | 46.6% | 48.8% | 65.9% | 662.4 | 11.59 | paraphrase-multilingual-MiniLM-L12-v2 |
 | Zero-shot LLM (Gemini) | 0 | - | - | - | - | - | not run: needs a Gemini API key |
 | Full pipeline: directory + TF-IDF + LR + keyword + rule | 12182 | 77.1% | 83.1% | 98.7% | - | - | what the app runs |
 
