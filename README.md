@@ -89,7 +89,7 @@ Restart the API, open Assistant, press **Talk** and allow the microphone. Speak 
 
 1. In [Meta for Developers](https://developers.facebook.com/apps), create an app (type Business), add **WhatsApp**, and open **WhatsApp > API Setup**. Add your own phone as a test recipient.
 2. Put these in `backend/.env` (never commit it): `FINAI_WA_ACCESS_TOKEN` (the access token on API Setup; it lasts 24 hours, a system-user token lasts longer), `FINAI_WA_PHONE_NUMBER_ID` (API Setup), `FINAI_WA_APP_SECRET` (App settings > Basic), and `FINAI_WA_VERIFY_TOKEN` (any random string you choose). Restart the API.
-3. Run `.	unnel.ps1` from this folder. It installs `cloudflared` if needed, opens a free public HTTPS address and prints the callback URL.
+3. Run `powershell -ExecutionPolicy Bypass -File .\tunnel.ps1` from this folder. It installs `cloudflared` if needed, opens a free public HTTPS address and prints the callback URL.
 4. In Meta, **WhatsApp > Configuration > Webhook > Edit**: paste the callback URL (`https://....trycloudflare.com/api/whatsapp/webhook`) and your verify token, press **Verify and save**, then subscribe to the **messages** field.
 5. In FinAI, open **Settings > Connect WhatsApp**, press **Get a link code**, and send the message it shows (`link 123456`) from your phone to the test number.
 
@@ -105,7 +105,7 @@ npm run dev
 
 Open http://localhost:5173 and sign in with the demo account, or create your own. The web app forwards `/api` to the backend on port 8000.
 
-**Shortcut.** After the first setup, `.\start.ps1` from this folder starts the API and the web app in two windows and opens the browser.
+**Shortcut.** After the first setup, `powershell -ExecutionPolicy Bypass -File .\start.ps1` from this folder starts the API and the web app in two windows and opens the browser.
 
 **Windows notes.** The default install (compiled SQLAlchemy, `psycopg[binary]`, and in the ML extras Prophet and current pandas, pyarrow, statsmodels and transformers) needs Smart App Control off (Windows Security, App & browser control), because it blocks DLLs from unsigned wheels. Smart App Control cannot be turned back on without resetting Windows, so if you keep it on:
 

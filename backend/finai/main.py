@@ -26,6 +26,7 @@ def _warm() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     threading.Thread(target=_warm, name="finai-warm", daemon=True).start()
+    whatsapp.warn_if_unsigned()
     alerts = whatsapp.start_alerts()  # hourly WhatsApp alerts, only when WhatsApp is configured
     yield
     if alerts:

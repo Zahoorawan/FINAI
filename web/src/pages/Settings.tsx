@@ -15,6 +15,7 @@ interface WhatsAppStatus {
   alerts: boolean;
   window_open: boolean;
   template: boolean;
+  unsigned: boolean;
 }
 
 interface LinkCode {
@@ -123,6 +124,13 @@ function WhatsAppCard() {
           </p>
         </div>
       </div>
+
+      {s?.unsigned ? (
+        <Notice tone="warning">
+          Signature check off: add the App secret. Until FINAI_WA_APP_SECRET is in backend/.env, FinAI cannot tell real WhatsApp
+          messages from fake ones sent to its webhook address.
+        </Notice>
+      ) : null}
 
       {!s ? (
         <Skeleton className="h-16" />

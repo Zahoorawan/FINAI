@@ -3,7 +3,8 @@
 One entry point, `router`, mounted under /api:
 - `GET  /whatsapp/webhook`  Meta's verification handshake (hub.mode, hub.verify_token, hub.challenge).
 - `POST /whatsapp/webhook`  messages from Meta. The X-Hub-Signature-256 HMAC is checked against the
-  app secret before anything else; the answer is 200 at once and the messages are handled in the
+  app secret before anything else (only a development switch, FINAI_WA_ALLOW_UNSIGNED, skips it
+  while no secret is set); the answer is 200 at once and the messages are handled in the
   background, each message id once.
 - `GET /whatsapp/status`, `POST /whatsapp/link-code`, `DELETE /whatsapp/link`, `PUT /whatsapp/alerts`
   for the Settings page.
@@ -36,9 +37,21 @@ ALERT_EVERY_SECONDS = 3600
 _cloud: Cloud | None = None
 
 
+def unsigned() -> bool:
+    """Development mode: no app secret yet, and FINAI_WA_ALLOW_UNSIGNED=true. Signatures are not checked."""
+    s = get_settings()
+    return not s.wa_app_secret and s.wa_allow_unsigned
+
+
 def configured() -> bool:
     s = get_settings()
-    return bool(s.wa_access_token and s.wa_phone_number_id and s.wa_app_secret and s.wa_verify_token)
+    return bool(s.wa_access_token and s.wa_phone_number_id and s.wa_verify_token and (s.wa_app_secret or unsigned()))
+
+
+def warn_if_unsigned() -> None:
+    if unsigned():
+        log.warning("WHATSAPP SIGNATURE CHECK IS OFF (FINAI_WA_ALLOW_UNSIGNED=true, no FINAI_WA_APP_SECRET). "
+                    "Anyone who knows the webhook URL can send fake messages. Add the app secret as soon as you can.")
 
 
 def cloud() -> Cloud:
@@ -101,10 +114,13 @@ def verify(mode: str = Query("", alias="hub.mode"), token: str = Query("", alias
 async def receive(request: Request, background: BackgroundTasks) -> dict:
     body = await request.body()
     secret = get_settings().wa_app_secret
-    if not secret:
+    if secret:  # with a secret, always verify, whatever FINAI_WA_ALLOW_UNSIGNED says
+        if not signature_ok(body, request.headers.get("x-hub-signature-256"), secret):
+            raise HTTPException(401, "Bad signature")
+    elif unsigned():
+        log.warning("whatsapp: accepted an UNSIGNED webhook call (no app secret; development mode)")
+    else:
         raise HTTPException(503, "WhatsApp is not set up: FINAI_WA_APP_SECRET is empty")
-    if not signature_ok(body, request.headers.get("x-hub-signature-256"), secret):
-        raise HTTPException(401, "Bad signature")
     try:
         messages = parse(await request.json())
     except ValueError as exc:
@@ -125,6 +141,7 @@ class Status(BaseModel):
     alerts: bool = False
     window_open: bool = False  # the user wrote within 24 hours, so alerts can be sent now
     template: bool = False
+    unsigned: bool = False  # the signature check is off (development mode)
 
 
 class Code(BaseModel):
@@ -153,7 +170,7 @@ def status(session: DbSession, user: CurrentUser) -> Status:
     window = bool(row and row.last_inbound_at and service._now() - row.last_inbound_at < service.WINDOW)
     return Status(configured=configured(), linked=bool(row and row.wa_id), number=service.masked(row.wa_id if row else None),
                   business_number=_business_number(), linked_at=row.linked_at if row else None,
-                  alerts=bool(row and row.alerts), window_open=window, template=bool(get_settings().wa_alert_template))
+                  alerts=bool(row and row.alerts), window_open=window, template=bool(get_settings().wa_alert_template), unsigned=unsigned())
 
 
 @router.post("/link-code", response_model=Code)
@@ -198,4 +215,4 @@ def start_alerts() -> asyncio.Task | None:
     return asyncio.create_task(loop())
 
 
-__all__ = ["configured", "router", "send_alerts_now", "start_alerts"]
+__all__ = ["configured", "router", "send_alerts_now", "start_alerts", "warn_if_unsigned"]

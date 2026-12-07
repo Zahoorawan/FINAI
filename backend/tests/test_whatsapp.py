@@ -109,6 +109,22 @@ def test_without_an_app_secret_the_webhook_is_off(wa_app, monkeypatch) -> None:
     assert wa_app.text("hi").status_code == 503
 
 
+def test_the_development_switch_accepts_unsigned_calls_only_without_a_secret(wa_app, monkeypatch) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "wa_allow_unsigned", True)
+    # With a secret set, the switch changes nothing: a bad signature is still refused.
+    assert wa_app.text("hi", signature="").status_code == 401
+    assert wa_app.cloud.sent == []
+    # Without a secret, an unsigned call is handled, and Settings shows the check is off.
+    monkeypatch.setattr(settings, "wa_app_secret", None)
+    assert wa_app.text("hi", signature="").status_code == 200
+    assert "link" in wa_app.texts()[-1].lower()
+    status = wa_app.client.get("/api/whatsapp/status").json()
+    assert status["configured"] and status["unsigned"]
+    monkeypatch.setattr(settings, "wa_allow_unsigned", False)
+    assert wa_app.text("hi", signature="").status_code == 503
+
+
 def test_an_unlinked_number_is_told_how_to_link(wa_app) -> None:
     wa_app.text("How much did I spend?", sender=STRANGER)
     assert wa_app.last()["to"] == STRANGER and "link 123456" in wa_app.last()["text"]

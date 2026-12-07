@@ -18,12 +18,16 @@ Write-Host ''
 Write-Host 'FinAI: save your WhatsApp keys' -ForegroundColor Green
 Write-Host 'What you paste is hidden on screen. Right-click in this window to paste.'
 Write-Host ''
-$token = Read-Secret 'Paste your WhatsApp access token, then press Enter'
-$secret = Read-Secret 'Paste your App secret, then press Enter'
-
 $lines = @()
 if (Test-Path $envFile) { $lines = @([IO.File]::ReadAllLines($envFile)) }
-$want = [ordered]@{ FINAI_WA_ACCESS_TOKEN = $token; FINAI_WA_APP_SECRET = $secret }
+function Test-Filled([string]$key) { [bool]($lines | Where-Object { $_ -match "^\s*$key\s*=\s*\S" }) }
+
+# Ask only for what is still missing, so a key already saved (for example with Notepad) is kept.
+$want = [ordered]@{}
+if (Test-Filled 'FINAI_WA_ACCESS_TOKEN') { Write-Host 'Access token: already saved.' -ForegroundColor Green }
+else { $want.FINAI_WA_ACCESS_TOKEN = Read-Secret 'Paste your WhatsApp access token, then press Enter' }
+if (Test-Filled 'FINAI_WA_APP_SECRET') { Write-Host 'App secret: already saved.' -ForegroundColor Green }
+else { $want.FINAI_WA_APP_SECRET = Read-Secret 'Paste your App secret (App settings > Basic > Show), then press Enter' }
 $seen = @{}
 for ($i = 0; $i -lt $lines.Count; $i++) {
     $key = ($lines[$i] -split '=', 2)[0].Trim()
@@ -31,7 +35,7 @@ for ($i = 0; $i -lt $lines.Count; $i++) {
 }
 foreach ($key in $want.Keys) { if (-not $seen[$key]) { $lines += "$key=$($want[$key])" } }
 [IO.File]::WriteAllLines($envFile, [string[]]$lines, (New-Object Text.UTF8Encoding $false))
-$token = $null; $secret = $null
+$want = $null
 
 Write-Host ''
 Write-Host 'Saved. You can close this window.' -ForegroundColor Green

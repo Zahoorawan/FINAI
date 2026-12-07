@@ -14,7 +14,7 @@ if (Test-Path $py) {
     }
 }
 
-Start-Process powershell -ArgumentList '-NoExit', '-Command', "`$host.UI.RawUI.WindowTitle='FinAI API :8000'; `$env:Path='$env:Path'; Set-Location '$root\backend'; .\.venv\Scripts\Activate.ps1; uvicorn finai.main:app --port 8000"
-Start-Process powershell -ArgumentList '-NoExit', '-Command', "`$host.UI.RawUI.WindowTitle='FinAI web :5173'; Set-Location '$root\web'; npm run dev"
+Start-Process powershell -ArgumentList '-NoExit', '-Command', "`$host.UI.RawUI.WindowTitle='FinAI API :8000'; `$env:Path='$env:Path'; Set-Location '$root\backend'; .\.venv\Scripts\python.exe -m uvicorn finai.main:app --port 8000"
+Start-Process powershell -ArgumentList '-NoExit', '-Command', "`$host.UI.RawUI.WindowTitle='FinAI web :5173'; Set-Location '$root\web'; npm.cmd run dev"
 Start-Sleep -Seconds 6
 Start-Process 'http://localhost:5173'

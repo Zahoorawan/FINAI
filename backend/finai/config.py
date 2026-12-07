@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     wa_verify_token: str | None = None  # any random string; the same one goes in Meta's webhook settings
     wa_app_secret: str | None = None  # signs every webhook call (X-Hub-Signature-256)
     wa_graph_version: str = "v26.0"
+    # Development only: accept unsigned webhook calls while there is no app secret. Ignored once the secret is set.
+    wa_allow_unsigned: bool = False
     wa_alert_template: str | None = None  # an approved template for alerts outside the 24-hour window
     wa_alert_template_language: str = "en"
     categoriser_model_dir: Path = Path(__file__).resolve().parents[2] / "models" / "categoriser"
