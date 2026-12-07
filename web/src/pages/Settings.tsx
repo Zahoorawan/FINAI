@@ -16,6 +16,7 @@ interface WhatsAppStatus {
   window_open: boolean;
   template: boolean;
   unsigned: boolean;
+  send_error: string | null;
 }
 
 interface LinkCode {
@@ -186,6 +187,8 @@ function WhatsAppCard() {
           {code ? <span className="text-[13px] text-ink-3">The last code expired.</span> : null}
         </div>
       )}
+
+      {s?.linked && s.send_error ? <Notice tone="warning">{s.send_error}</Notice> : null}
 
       {s?.configured ? (
         <div className="flex flex-col gap-2 border-t border-line pt-4">

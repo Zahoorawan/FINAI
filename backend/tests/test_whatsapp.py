@@ -8,6 +8,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
+from fastapi.testclient import TestClient
 from pakledger.ledger import running_rows
 from pakledger.render import to_pdf
 from sqlalchemy import func, select
@@ -344,3 +345,52 @@ def test_seen_messages_are_stored_once(wa_app) -> None:
     wa_app.text("x", sender=STRANGER, mid="wamid.A")
     with _session_factory()() as session:
         assert session.scalar(select(func.count(WhatsAppMessage.id)).where(WhatsAppMessage.wa_message_id == "wamid.A")) == 1
+
+
+def test_linking_a_number_to_another_account_moves_it(wa_app) -> None:
+    h = wa_app
+    _link(h)
+    # A second FinAI account, signed in elsewhere, links the same phone.
+    other = TestClient(h.client.app)
+    token = other.post("/api/auth/register", json={"email": "usman@example.com", "password": "correct horse",
+                                                   "full_name": "Usman Ali"}).json()["access_token"]
+    other.headers["Authorization"] = f"Bearer {token}"
+    code = other.post("/api/whatsapp/link-code").json()["code"]
+    h.text(f"link {code}")
+    reply = h.texts()[-1]
+    assert "Linked! Hi Usman" in reply and "no longer linked to Sana Test" in reply
+    assert other.get("/api/whatsapp/status").json()["linked"] is True
+    assert h.client.get("/api/whatsapp/status").json()["linked"] is False
+    # Messages from the number now reach the second account's assistant.
+    h.llm._script = [Turn("Hi Usman!")]
+    h.text("hi")
+    assert h.texts()[-1] == "Hi Usman!"
+    with _session_factory()() as session:
+        usman = session.scalar(select(User).where(User.email == "usman@example.com"))
+        chat = session.scalar(select(WhatsAppLink.conversation_id).where(WhatsAppLink.user_id == usman.id))
+        assert session.get(Conversation, chat).user_id == usman.id
+
+
+def test_a_refused_reply_is_shown_on_settings(wa_app) -> None:
+    h = wa_app
+    _link(h)
+    h.cloud.not_allowed.add(ME)
+    h.llm._script = [Turn("Rs 0.")]
+    h.text("how much did I spend?")
+    status = h.client.get("/api/whatsapp/status").json()
+    assert "recipient list" in status["send_error"]
+    h.cloud.not_allowed.clear()
+    h.text("unlink")
+    assert h.client.get("/api/whatsapp/status").json()["send_error"] is None
+
+
+def test_a_failure_while_handling_still_gets_a_reply(wa_app, monkeypatch) -> None:
+    h = wa_app
+    _link(h)
+
+    def broken(self, msg, link, user, text):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(service.Channel, "_ask", broken)
+    assert h.text("how much did I spend?").status_code == 200
+    assert h.texts()[-1] == service.SORRY

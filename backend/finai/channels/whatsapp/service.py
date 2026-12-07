@@ -21,13 +21,13 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from finai.agent import AssistantError, Toolbox, assistant
 from finai.agent.tools import rs
-from finai.channels.whatsapp.cloud import OUTSIDE_WINDOW, Cloud, Inbound, WhatsAppError
+from finai.channels.whatsapp.cloud import NOT_ALLOWED, OUTSIDE_WINDOW, Cloud, Inbound, WhatsAppError
 from finai.ingestion.service import ImportClosed, Imports
 from finai.ingestion.sms.parser import read_sms, split_messages
 from finai.ledger import Ledger, NotFound
@@ -48,12 +48,29 @@ SORRY = "Sorry, something went wrong on my side. Please try again in a minute."
 Transcriber = Callable[[bytes, str], str]
 
 
+def send_error_text(exc: WhatsAppError) -> str:
+    """What the user should know when WhatsApp refuses a reply."""
+    if exc.code == NOT_ALLOWED:
+        return ("WhatsApp refused FinAI's reply: this number is not on the test recipient list of the Meta app. "
+                "Add it in Meta: WhatsApp > API Setup > To > Manage phone number list.")
+    if exc.code == OUTSIDE_WINDOW:
+        return "WhatsApp refused FinAI's reply: more than 24 hours since this number last wrote to FinAI."
+    return f"WhatsApp refused FinAI's last reply ({exc})."
+
+
 def _now() -> datetime:
     return datetime.now(UTC)
 
 
 def _hash(code: str) -> str:
     return hashlib.sha256(code.encode()).hexdigest()
+
+
+def _who(user: User) -> str:
+    """An account as its owner recognises it: name and e-mail, the e-mail partly hidden."""
+    name, _, domain = user.email.partition("@")
+    email = f"{name[:2]}***@{domain}" if domain else user.email
+    return f"{user.full_name}, {email}" if user.full_name else email
 
 
 def masked(wa_id: str | None) -> str | None:
@@ -103,7 +120,7 @@ def unlink(session: Session, user_id: uuid.UUID) -> None:
     if row:
         row.wa_id = row.profile_name = row.linked_at = row.last_inbound_at = None
         row.code_hash = row.code_expires_at = None
-        row.conversation_id = None
+        row.conversation_id = row.last_send_error = None
         session.commit()
 
 
@@ -152,16 +169,24 @@ class Channel:
             return False
 
     def _reply(self, to: str, text: str) -> None:
-        try:
-            self._cloud.send_text(to, text)
-        except WhatsAppError as exc:
-            log.warning("whatsapp send failed: %s", exc)
+        self._send(to, lambda: self._cloud.send_text(to, text))
 
     def _buttons(self, to: str, text: str, buttons: list[tuple[str, str]]) -> None:
+        self._send(to, lambda: self._cloud.send_buttons(to, text, buttons))
+
+    def _send(self, to: str, send: Callable[[], None]) -> None:
+        """Send, and keep on the number's link why WhatsApp refused it, so Settings can say so."""
         try:
-            self._cloud.send_buttons(to, text, buttons)
+            send()
+            error = None
         except WhatsAppError as exc:
-            log.warning("whatsapp send failed: %s", exc)
+            log.warning("whatsapp send to a number failed: %s", exc)
+            error = send_error_text(exc)
+        query = update(WhatsAppLink).where(WhatsAppLink.wa_id == to)
+        if error is None:
+            query = query.where(WhatsAppLink.last_send_error.isnot(None))
+        self._s.execute(query.values(last_send_error=error))
+        self._s.commit()
 
     def _handle(self, msg: Inbound) -> None:
         text = (msg.text or "").strip()
@@ -210,17 +235,22 @@ class Channel:
             self._reply(msg.wa_id, "That code is wrong or has expired. Get a new one in FinAI: Settings, "
                                    "Connect WhatsApp.")
             return
-        # A number belongs to one account: linking it here unlinks it elsewhere.
+        # A number belongs to one account: linking it here moves it, in the same transaction.
+        before = []
         for other in self._s.scalars(select(WhatsAppLink).where(WhatsAppLink.wa_id == msg.wa_id,
                                                                 WhatsAppLink.id != row.id)):
-            other.wa_id = other.linked_at = other.conversation_id = None
+            before.append(self._s.get(User, other.user_id))
+            other.wa_id = other.linked_at = other.conversation_id = other.last_inbound_at = None
+            other.profile_name = other.last_send_error = None
         self._s.flush()
         row.wa_id, row.profile_name, row.linked_at = msg.wa_id, msg.name, _now()
         row.last_inbound_at, row.code_hash, row.code_expires_at = _now(), None, None
         self._s.commit()
         user = self._s.get(User, row.user_id)
         first = (user.full_name or "").split(" ")[0] or "there"
-        self._reply(msg.wa_id, f"Linked! Hi {first}, this number is now connected to your FinAI account.\n"
+        moved = "".join(f" It is no longer linked to {_who(u)}." for u in before if u is not None)
+        self._reply(msg.wa_id, f"Linked! Hi {first}, this number is now connected to your FinAI account "
+                               f"({_who(user)}).{moved}\n"
                                "Ask me things like \"How much did I spend on groceries last month?\", forward a "
                                "bank SMS to save it, or send a voice note. Send \"unlink\" to disconnect.")
 

@@ -27,6 +27,7 @@ class WhatsAppError(Exception):
 
 
 OUTSIDE_WINDOW = 131047
+NOT_ALLOWED = 131030  # Meta's test number may only write to the numbers on its recipient list
 
 
 # ---- webhooks ---------------------------------------------------------------------------------
@@ -172,8 +173,11 @@ class FakeCloud:
     files: dict[str, tuple[bytes, str]] = field(default_factory=dict)
     read: list[str] = field(default_factory=list)
     outside_window: set[str] = field(default_factory=set)  # numbers whose 24-hour window is closed
+    not_allowed: set[str] = field(default_factory=set)  # numbers missing from the test recipient list
 
     def _guard(self, to: str) -> None:
+        if to in self.not_allowed:
+            raise WhatsAppError("Recipient phone number not in allowed list", NOT_ALLOWED)
         if to in self.outside_window:
             raise WhatsAppError("Re-engagement message", OUTSIDE_WINDOW)
 

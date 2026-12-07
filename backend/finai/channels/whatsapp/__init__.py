@@ -142,6 +142,7 @@ class Status(BaseModel):
     window_open: bool = False  # the user wrote within 24 hours, so alerts can be sent now
     template: bool = False
     unsigned: bool = False  # the signature check is off (development mode)
+    send_error: str | None = None  # why WhatsApp refused FinAI's last reply to this number
 
 
 class Code(BaseModel):
@@ -170,7 +171,8 @@ def status(session: DbSession, user: CurrentUser) -> Status:
     window = bool(row and row.last_inbound_at and service._now() - row.last_inbound_at < service.WINDOW)
     return Status(configured=configured(), linked=bool(row and row.wa_id), number=service.masked(row.wa_id if row else None),
                   business_number=_business_number(), linked_at=row.linked_at if row else None,
-                  alerts=bool(row and row.alerts), window_open=window, template=bool(get_settings().wa_alert_template), unsigned=unsigned())
+                  alerts=bool(row and row.alerts), window_open=window, template=bool(get_settings().wa_alert_template), unsigned=unsigned(),
+                  send_error=row.last_send_error if row and row.wa_id else None)
 
 
 @router.post("/link-code", response_model=Code)

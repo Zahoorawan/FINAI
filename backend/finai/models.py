@@ -376,6 +376,7 @@ class WhatsAppLink(Base):
     conversation_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("agent_conversations.id", ondelete="SET NULL"))
     alerts: Mapped[bool] = mapped_column(Boolean, default=False)
     alerts_sent: Mapped[list] = mapped_column(JSONB, default=list)  # keys of alerts already sent, recent ones
+    last_send_error: Mapped[str | None] = mapped_column(Text)  # why WhatsApp refused the last reply, if it did
     created_at: Mapped[datetime] = _created()
 
 
