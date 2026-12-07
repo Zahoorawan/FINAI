@@ -1,0 +1,11 @@
+**/.env
+**/.env.*
+!**/.env.example
+**/.venv
+**/node_modules
+**/__pycache__
+backend/checkpoints
+data
+web
+uploads
+.git

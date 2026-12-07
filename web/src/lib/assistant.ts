@@ -1,4 +1,4 @@
-import { ApiError, token } from './api';
+import { API_BASE, ApiError, token } from './api';
 
 export type ActionStatus = 'pending' | 'done' | 'cancelled' | 'failed';
 
@@ -40,7 +40,7 @@ export async function streamChat(
 ): Promise<void> {
   let response: Response;
   try {
-    response = await fetch('/api/assistant/chat', {
+    response = await fetch(`${API_BASE}/assistant/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token.get() ?? ''}` },
       body: JSON.stringify({ message, conversation_id: conversationId }),

@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     jwt_secret: str = "dev-only-secret-change-me-in-your-env-file"
     jwt_ttl_minutes: int = 60 * 24 * 7
     cors_origins: list[str] = ["http://localhost:8081", "http://localhost:19006"]
+    # Live voice: STUN servers so the API can tell the browser its public address when it runs behind NAT
+    # (a cloud VM). An empty list keeps host-only candidates, which is enough on localhost.
+    voice_ice_servers: list[str] = ["stun:stun.l.google.com:19302"]
     gemini_api_key: str | None = None
     # Stable, free-tier and quick (about 1 s a step). gemini-3.8-flash timed out on the free tier
     # when measured on 2026-12-06 (ADR 0010), so it is only the fallback.

@@ -1,5 +1,9 @@
 const KEY = 'finai.token';
 
+// Where the API lives. Empty in development (Vite proxies /api); the deployed site sets VITE_API_URL,
+// for example https://api.example.com, at build time.
+export const API_BASE = `${(import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')}/api`;
+
 export class ApiError extends Error {
   readonly status: number;
   constructor(message: string, status: number) {
@@ -36,7 +40,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json');
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, { ...init, headers });
+    response = await fetch(`${API_BASE}${path}`, { ...init, headers });
   } catch {
     throw new ApiError(message(null, 0), 0);
   }
@@ -55,7 +59,7 @@ export const patch = <T>(path: string, body: unknown) => api<T>(path, { method: 
 export const del = (path: string) => api<void>(path, { method: 'DELETE' });
 
 export async function download(path: string, filename: string) {
-  const response = await fetch(`/api${path}`, { headers: { Authorization: `Bearer ${token.get()}` } });
+  const response = await fetch(`${API_BASE}${path}`, { headers: { Authorization: `Bearer ${token.get()}` } });
   if (!response.ok) throw new ApiError('Could not download the file', response.status);
   const url = URL.createObjectURL(await response.blob());
   const a = Object.assign(document.createElement('a'), { href: url, download: filename });

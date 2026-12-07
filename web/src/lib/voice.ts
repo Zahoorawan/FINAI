@@ -1,7 +1,7 @@
 import type { PipecatClient } from '@pipecat-ai/client-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { token } from './api';
+import { API_BASE, token } from './api';
 import type { AssistantAction } from './assistant';
 
 /** Where the call is: what the orb and its label show. */
@@ -163,7 +163,7 @@ export function useVoiceCall(onAction?: (a: AssistantAction) => void) {
       try {
         await pc.connect({
           webrtcRequestParams: {
-            endpoint: '/api/voice/offer',
+            endpoint: `${API_BASE}/voice/offer`,
             headers: new Headers({ Authorization: `Bearer ${token.get() ?? ''}` }),
             requestData: { conversation_id: continueId },
           },

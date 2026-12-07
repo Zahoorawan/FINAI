@@ -1,0 +1,7 @@
+# HTTPS for the API. FINAI_DOMAIN is a hostname pointing at this VM, e.g. 129-151-1-2.sslip.io.
+{$FINAI_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8000 {
+		flush_interval -1   # stream the assistant's replies as they come
+	}
+}

@@ -30,7 +30,9 @@ def _webrtc():
     except ImportError as exc:  # pipecat-ai[google,webrtc] not installed
         raise HTTPException(503, "Voice needs pipecat-ai: pip install -r requirements-voice.txt") from exc
     if _handler is None:
-        _handler = SmallWebRTCRequestHandler()
+        from pipecat.transports.smallwebrtc.request_handler import IceServer
+
+        _handler = SmallWebRTCRequestHandler(ice_servers=[IceServer(urls=u) for u in get_settings().voice_ice_servers])
     return _handler
 
 

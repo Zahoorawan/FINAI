@@ -1,0 +1,48 @@
+# FinAI on the server: PostgreSQL, the API and Caddy (HTTPS). Run from this folder:
+#   docker compose up -d --build
+# Settings and secrets come from ./.env (never committed; see .env.example).
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: finai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: finai
+    ports:
+      - "127.0.0.1:5432:5432"   # only the API on this machine can reach it
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finai"]
+      interval: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    network_mode: host          # live voice: aiortc picks random UDP ports on the VM's own address
+    env_file: .env
+    environment:
+      FINAI_DATABASE_URL: postgresql+psycopg://finai:${POSTGRES_PASSWORD}@127.0.0.1:5432/finai
+    depends_on:
+      db:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    network_mode: host          # ports 80 and 443; certificates from Let's Encrypt
+    environment:
+      FINAI_DOMAIN: ${FINAI_DOMAIN:?set FINAI_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
