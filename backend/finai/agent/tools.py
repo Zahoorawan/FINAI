@@ -362,6 +362,22 @@ class Toolbox:
             out["note"] = "No strong pattern: spending is steady across paydays, weekends and categories."
         return out
 
+    def money_personality(self, args: dict) -> dict:
+        from finai.personality import KINDS, personality
+
+        p = personality(self._session, self._user_id, self.today)
+        if p.match is None:
+            return {"note": p.note}
+        m = p.match
+        return {
+            "type": m.kind.name,
+            "what_it_means": m.kind.summary,
+            "why": [r.text for r in m.reasons],
+            "also_close_to": KINDS[m.runner_up].name if m.runner_up else None,
+            "tip": m.kind.tip,
+            "how": "k-means clusters learned on synthetic Pakistani ledgers; worked out on the FinAI server.",
+        }
+
     def weekly_summary(self, args: dict) -> dict:
         c = coach(self._session, self._user_id, self.today)
         w = c.weekly()
@@ -460,6 +476,7 @@ class Toolbox:
             "unusual_activity": self.unusual,
             "spending_patterns": self.spending_patterns,
             "weekly_summary": self.weekly_summary,
+            "money_personality": self.money_personality,
         }.get(name)
         if fn is None:
             raise ToolError(f"Unknown tool '{name}'")
@@ -552,6 +569,10 @@ TOOLS: list[Tool] = [
          "weekends against weekdays, weekend spending rising or falling, categories up or down, a busiest weekday. "
          "Use for 'what are my habits', 'why do I overspend', 'when do I spend most'.",
          {"type": "object", "properties": {}}),
+    Tool("money_personality", "The user's money personality: which of a few spending types they are closest to "
+         "(for example Steady Saver, Lifestyle Spender, Stretched Spender), the habits that put them there with "
+         "their numbers, and one tip. Use for 'what kind of spender am I', 'my money personality', 'am I a saver'.",
+         {"type": "object", "properties": {}}),
     Tool("weekly_summary", "Last week in three lines (what changed, one win, one thing to watch) plus nudges for right "
          "now (budget at risk, salary just arrived, weekend ahead). Use for 'how did I do this week', 'how am I doing'.",
          {"type": "object", "properties": {}}),
@@ -614,6 +635,7 @@ ACTIVITY: dict[str, Callable[[dict], str]] = {
     "unusual_activity": lambda a: "Checked unusual activity",
     "spending_patterns": lambda a: "Looked for patterns in your spending",
     "weekly_summary": lambda a: "Summed up your week",
+    "money_personality": lambda a: "Worked out your money personality",
     "log_transaction": lambda a: "Prepared a transaction for you to confirm",
     "set_budget": lambda a: "Prepared a budget change for you to confirm",
     "add_goal_contribution": lambda a: "Prepared a goal contribution for you to confirm",

@@ -3,6 +3,7 @@
     python -m finai.cli init-db
     python -m finai.cli seed-demo
     python -m finai.cli train-categoriser [--kind tfidf|setfit]
+    python -m finai.cli train-personality [--users 400] [--seed 7]
 """
 
 import sys
@@ -52,6 +53,16 @@ def train_categoriser(kind: str = "tfidf") -> None:
     print(f"Trained {kind} categoriser on {len(rows)} rows; saved to {folder}")
 
 
+def train_personality(users: int = 400, seed: int = 7) -> None:
+    """Cluster synthetic PakLedger users into money personalities; writes finai/personality/model.json."""
+    from finai.personality.train import MODEL_PATH, RESULTS, train
+
+    info = train(users, seed)
+    print(f"Trained money personality on {info['users']} users: k={info['k']}, silhouette {info['silhouette']}, "
+          f"held-out {info['held_out_silhouette']}, stability ARI {info['stability_ari']}")
+    print(f"Saved {MODEL_PATH} and {RESULTS}")
+
+
 def whatsapp_alerts() -> None:
     """Send opted-in WhatsApp alerts now (the API also does this every hour)."""
     from finai.channels.whatsapp import configured, send_alerts_now
@@ -63,7 +74,7 @@ def whatsapp_alerts() -> None:
 
 if __name__ == "__main__":
     tasks = {"init-db": init_db, "seed-demo": seed_demo, "train-categoriser": train_categoriser,
-             "whatsapp-alerts": whatsapp_alerts}
+             "train-personality": train_personality, "whatsapp-alerts": whatsapp_alerts}
     args = sys.argv[1:]
     if not args or args[0] not in tasks:
         sys.exit(f"usage: python -m finai.cli [{'|'.join(tasks)}]")
@@ -71,5 +82,10 @@ if __name__ == "__main__":
         if args[1:2] != ["--kind"] or len(args) != 3 or args[2] not in ("tfidf", "setfit"):
             sys.exit("usage: python -m finai.cli train-categoriser [--kind tfidf|setfit]")
         train_categoriser(args[2])
+    elif args[0] == "train-personality" and args[1:]:
+        opts = dict(zip(args[1::2], args[2::2]))
+        if len(args[1:]) % 2 or not set(opts) <= {"--users", "--seed"} or not all(v.isdigit() for v in opts.values()):
+            sys.exit("usage: python -m finai.cli train-personality [--users 400] [--seed 7]")
+        train_personality(int(opts.get("--users", 400)), int(opts.get("--seed", 7)))
     else:
         tasks[args[0]]()

@@ -13,6 +13,7 @@ import type {
   MonthTotal,
   Nudge,
   Patterns,
+  Personality,
   RecurringBill,
   Savings,
   Transaction,
@@ -89,6 +90,7 @@ export const useSavings = () => useQuery({ queryKey: ['goals', 'savings'], query
 export const usePatterns = () => useQuery({ queryKey: ['coaching', 'patterns'], queryFn: () => api<Patterns>('/insights/patterns') });
 
 /** Last week in three lines; null when there is nothing to sum up yet. */
+export const usePersonality = () => useQuery({ queryKey: ['coaching', 'personality'], queryFn: () => api<Personality>('/insights/personality') });
 export const useWeekly = () => useQuery({ queryKey: ['coaching', 'weekly'], queryFn: () => api<WeeklySummary | null>('/coaching/weekly') });
 
 export const useNudges = () => useQuery({ queryKey: ['coaching', 'nudges'], queryFn: () => api<Nudge[]>('/coaching/nudges') });

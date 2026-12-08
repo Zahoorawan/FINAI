@@ -36,6 +36,11 @@ class Persona:
     remit: int = 0
     freq: dict[str, int] = field(default_factory=dict)  # discretionary purchases per month
     weekly: tuple[tuple[str, int, int, str], ...] = ()  # merchant, amount, weekday (0 = Monday), account
+    # Spending habits, varied to make the money-personality training population. The defaults are
+    # the four personas' own habits and leave their generated ledgers unchanged.
+    weekend_pull: float = 1.0  # extra weight on Saturday and Sunday for everyday purchases
+    payday_pull: float = 0.0  # extra weight on the seven days from the month's biggest income
+    lumpiness: float = 0.6  # spread of purchase sizes in a month (lognormal sigma): higher is burstier
 
 
 SALARIED = Persona(

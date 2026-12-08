@@ -1,4 +1,4 @@
-"""Behaviour insights and coaching routes: patterns, the weekly summary and nudges."""
+"""Behaviour insights and coaching routes: patterns, money personality, the weekly summary and nudges."""
 
 from datetime import date
 
@@ -7,6 +7,8 @@ from fastapi import APIRouter
 
 from finai.api.deps import CurrentUser, DbSession
 from finai.coaching import MIN_DAYS_NOTE, coach
+from finai.personality import KINDS, LABELS, load, personality
+from finai.personality.model import describe
 
 router = APIRouter(tags=["coaching"])
 
@@ -58,6 +60,61 @@ def patterns(user: CurrentUser, session: DbSession) -> PatternsOut:
         patterns=[InsightOut(kind=i.kind, tone=i.tone, title=i.title, detail=i.detail, change_pct=i.change_pct,
                              monthly_effect=round(i.monthly_effect, 2), category=i.category, figures=i.figures)
                   for i in found],
+    )
+
+
+class TypeOut(BaseModel):
+    key: str
+    name: str
+    summary: str
+    tip: str
+
+
+class HabitOut(BaseModel):
+    feature: str
+    label: str
+    text: str
+    you: float
+    typical: float
+
+
+class PersonalityOut(BaseModel):
+    available: bool
+    note: str | None
+    type: TypeOut | None
+    clear: bool  # a clear match, or close to a second type too
+    also_close: TypeOut | None
+    reasons: list[HabitOut]  # the habits that put the user in this type, strongest first
+    habits: list[HabitOut]  # every habit number that could be worked out
+    types: list[TypeOut]  # every type the model knows
+    model: dict  # how it was trained and how well it holds up
+
+
+def _type(key: str) -> TypeOut:
+    k = KINDS[key]
+    return TypeOut(key=key, name=k.name, summary=k.summary, tip=k.tip)
+
+
+@router.get("/insights/personality", response_model=PersonalityOut)
+def money_personality(user: CurrentUser, session: DbSession) -> PersonalityOut:
+    model = load()
+    p = personality(session, user.id)
+    types = [_type(k) for k in model.keys] if model else []
+    info = {k: v for k, v in (model.info if model else {}).items()
+            if k in ("users", "k", "silhouette", "held_out_silhouette", "stability_ari", "trained_on")}
+    if p.match is None:
+        return PersonalityOut(available=False, note=p.note, type=None, clear=False, also_close=None, reasons=[],
+                              habits=[], types=types, model=info)
+    m, h = p.match, p.habits
+    habits = [HabitOut(feature=f, label=LABELS[f], text=describe(f, v, model.typical[f], h.months), you=round(v, 4),
+                       typical=round(model.typical[f], 4))
+              for f, v in zip(model.features, h.vector()) if v is not None]
+    return PersonalityOut(
+        available=True, note=None, type=_type(m.key), clear=m.clear,
+        also_close=_type(m.runner_up) if m.runner_up else None,
+        reasons=[HabitOut(feature=r.feature, label=r.label, text=r.text, you=round(r.you, 4), typical=round(r.typical, 4))
+                 for r in m.reasons],
+        habits=habits, types=types, model=info,
     )
 
 

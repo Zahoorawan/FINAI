@@ -1,7 +1,7 @@
 import NumberFlow from '@number-flow/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, FileText, Lightbulb, MessageSquareText, PenLine, X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ArrowRight, ChevronDown, FileText, Lightbulb, MessageSquareText, PenLine, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 
@@ -14,8 +14,8 @@ import { cx } from '@/lib/cx';
 import { useIntro, useToday } from '@/lib/hooks';
 import { ApiError, post } from '@/lib/api';
 import { daysUntil, dueLabel, money, monthLabel, monthRange, pctChange, shiftMonth, shortDate, thisMonth } from '@/lib/format';
-import { useAnomalies, useBudgetStatus, useDaily, useForecast, useMonths, useMonthSummary, useNudges, usePatterns, useRecurring, useTransactions, useWeekly } from '@/lib/queries';
-import type { Anomaly, Insight } from '@/lib/types';
+import { useAnomalies, useBudgetStatus, useDaily, useForecast, useMonths, useMonthSummary, useNudges, usePatterns, usePersonality, useRecurring, useTransactions, useWeekly } from '@/lib/queries';
+import type { Anomaly, Habit, Insight } from '@/lib/types';
 
 export default function Overview() {
   const { month, openAdd } = useWorkspace();
@@ -121,6 +121,8 @@ export default function Overview() {
           )}
         </Panel>
       </section>
+
+      <MoneyPersonality i={6} intro={intro} />
 
       <section className="grid grid-cols-1 gap-3 xl:grid-cols-3" aria-label="Coaching">
         <YourWeek i={6} intro={intro} />
@@ -236,6 +238,112 @@ function YourWeek({ i, intro }: { i: number; intro: boolean }) {
         </ul>
       ) : (
         <p className="text-[13px] text-ink-3">Your first weekly summary appears after a week of transactions.</p>
+      )}
+    </Panel>
+  );
+}
+
+/** A habit number in the unit people read it in: a share as a percent, a comparison as "2.1x". */
+function habitValue(h: Pick<Habit, 'feature'>, v: number) {
+  if (h.feature === 'weekend_lift' || h.feature === 'payday_lift') return `${Math.exp(v).toFixed(1)}x`;
+  return `${Math.round(v * 100)}%`;
+}
+
+function MoneyPersonality({ i, intro }: { i: number; intro: boolean }) {
+  const personality = usePersonality();
+  const [details, setDetails] = useState(false);
+  const p = personality.data;
+  const m = p?.model;
+  return (
+    <Panel
+      i={i}
+      intro={intro}
+      title="Your money personality"
+      subtitle="The spending type your last six months are closest to, worked out on the FinAI server"
+      action={
+        p?.available ? (
+          <button
+            type="button"
+            onClick={() => setDetails((d) => !d)}
+            aria-expanded={details}
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[13px] text-ink-2 hover:bg-raised hover:text-ink"
+          >
+            {details ? 'Hide details' : 'How it works'}
+            <ChevronDown size={14} className={cx('transition-transform duration-150', details && 'rotate-180')} />
+          </button>
+        ) : null
+      }
+    >
+      {!p ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          <Skeleton className="h-28" />
+          <Skeleton className="h-28" />
+        </div>
+      ) : !p.available || !p.type ? (
+        <p className="text-[13px] text-ink-3">{p.note}</p>
+      ) : (
+        <div className="flex flex-col gap-5">
+          <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1">
+                <span className="text-[24px] leading-8 font-medium">{p.type.name}</span>
+                <span className="text-[14px] text-ink-2">{p.type.summary}</span>
+                {p.also_close ? (
+                  <span className="text-[13px] text-ink-3">
+                    Also close to <span className="text-ink-2">{p.also_close.name}</span>: your habits sit between the two.
+                  </span>
+                ) : null}
+              </div>
+              <div className="flex gap-2.5 rounded-lg bg-raised px-3.5 py-3 text-[13px]">
+                <Lightbulb size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+                <span>{p.type.tip}</span>
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <span className="text-[12px] text-ink-3">Why this type</span>
+              {p.reasons.length ? (
+                <ul className="flex flex-col gap-2.5 text-[14px]">
+                  {p.reasons.map((r) => (
+                    <li key={r.feature} className="flex gap-2.5">
+                      <span aria-hidden className="mt-[7px] size-1.5 shrink-0 rounded-full bg-accent" />
+                      <span>{r.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-[13px] text-ink-2">Your habits are close to the centre of this type without one standing out.</p>
+              )}
+            </div>
+          </div>
+          {details ? (
+            <div className="flex flex-col gap-3 border-t border-line pt-4">
+              <table className="w-full text-[13px]">
+                <thead>
+                  <tr className="text-left text-[12px] text-ink-3">
+                    <th className="py-1 font-normal">Habit</th>
+                    <th className="w-[90px] py-1 text-right font-normal">You</th>
+                    <th className="w-[90px] py-1 text-right font-normal">Typical</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {p.habits.map((h) => (
+                    <tr key={h.feature} className="border-t border-line">
+                      <td className="py-1.5">{h.label}</td>
+                      <td className="num py-1.5 text-right">{habitValue(h, h.you)}</td>
+                      <td className="num py-1.5 text-right text-ink-3">{habitValue(h, h.typical)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="text-[12px] leading-5 text-ink-3">
+                FinAI groups spending habits with k-means clustering, learned from {m?.users?.toLocaleString() ?? 'many'} synthetic
+                Pakistani ledgers, into {p.types.length} types: {p.types.map((t) => t.name).join(', ')}. Your habit numbers are matched to
+                the nearest type on the FinAI server, without any outside AI service.
+                {m?.stability_ari != null ? ` Retrained on other data, the types come back with an agreement of ${m.stability_ari.toFixed(2)} (adjusted Rand index).` : ''}
+              </p>
+            </div>
+          ) : null}
+        </div>
       )}
     </Panel>
   );

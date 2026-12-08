@@ -86,6 +86,7 @@ class Generator:
         self.rng = random.Random(f"{persona.key}:{seed}")
         targets = group_targets(persona.tilt)
         self._weekly_text: dict[str, tuple[str, str]] = {}
+        self._payday: date | None = None  # the month's biggest income, for payday_pull
         self._targets = targets
         # Each persona has favourite merchants: a fixed shuffled order with Zipf-like weights.
         self._favourites: dict[str, tuple[list[Merchant], list[float]]] = {}
@@ -137,6 +138,8 @@ class Generator:
         out: list[Event] = []
 
         out += self._income(y, m, days)
+        income = [e for e in out if e.direction == "credit"]
+        self._payday = max(income, key=lambda e: e.amount).txn_date if income else None
         out += self._housing(days, summer, winter)
         out += self._fixed(days)
 
@@ -272,7 +275,7 @@ class Generator:
             return []
         n = max(1, int(round(n * r.uniform(0.75, 1.25))))
         n = max(1, min(n, int(budget // _FLOOR.get(category, 150))))  # no 40-rupee fuel stops
-        weights = [r.lognormvariate(0, 0.6) for _ in range(n)]
+        weights = [r.lognormvariate(0, p.lumpiness) for _ in range(n)]
         total_w = sum(weights)
         out = []
         for w in weights:
@@ -297,6 +300,11 @@ class Generator:
         r = self.rng
         weekend = {"dining": 2.0, "clothing": 1.8, "entertainment": 2.5, "groceries": 1.6}.get(category, 1.0)
         weights = [weekend if d.weekday() >= 4 else 1.0 for d in days]
+        p = self.p
+        if p.weekend_pull != 1.0:
+            weights = [w * p.weekend_pull if d.weekday() >= 5 else w for w, d in zip(weights, days)]
+        if p.payday_pull and self._payday:
+            weights = [w * (1 + p.payday_pull) if 0 <= (d - self._payday).days < 7 else w for w, d in zip(weights, days)]
         if category == "clothing":
             weights = [w * (4 if any(d <= x <= d + timedelta(days=14) for x in EID_UL_FITR + EID_UL_ADHA) else 1)
                        for w, d in zip(weights, days)]

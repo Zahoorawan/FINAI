@@ -253,6 +253,35 @@ export interface Patterns {
   patterns: Insight[];
 }
 
+export interface PersonalityType {
+  key: string;
+  name: string;
+  summary: string;
+  tip: string;
+}
+
+export interface Habit {
+  feature: string;
+  label: string;
+  /** One sentence with the user's number and the typical one. */
+  text: string;
+  you: number;
+  typical: number;
+}
+
+/** The spending type a user is closest to, from k-means clusters, worked out on the FinAI server. */
+export interface Personality {
+  available: boolean;
+  note: string | null;
+  type: PersonalityType | null;
+  clear: boolean;
+  also_close: PersonalityType | null;
+  reasons: Habit[];
+  habits: Habit[];
+  types: PersonalityType[];
+  model: { users?: number; k?: number; silhouette?: number; held_out_silhouette?: number; stability_ari?: number; trained_on?: string };
+}
+
 /** Last Monday-to-Sunday week in three lines: what changed, one win, one thing to watch. */
 export interface WeeklySummary {
   start: string;
