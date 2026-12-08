@@ -299,3 +299,22 @@ export interface Nudge {
   level: 'warning' | 'heads_up';
   text: string;
 }
+
+export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly';
+
+/** Something the user asked to be reminded of. `when` is the snoozed time when snoozed. */
+export interface Reminder {
+  id: string;
+  text: string;
+  amount: string | null;
+  due_at: string;
+  when: string;
+  /** "today at 9:00 am", in the server's time zone. */
+  when_text: string;
+  repeat: Repeat;
+  repeat_text: string;
+  state: 'due' | 'upcoming' | 'done';
+  snoozed: boolean;
+  done_at: string | null;
+  created_via: string;
+}

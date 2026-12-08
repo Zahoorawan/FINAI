@@ -6,7 +6,7 @@ import type { AssistantAction } from './assistant';
 import type { useVoiceCall } from './voice';
 
 /** Queries a confirmed change can affect, refreshed after it is saved. */
-export const AFFECTED = ['transactions', 'summary', 'forecast', 'budgets', 'goals', 'recurring', 'anomalies', 'accounts', 'coaching'];
+export const AFFECTED = ['transactions', 'summary', 'forecast', 'budgets', 'goals', 'recurring', 'anomalies', 'accounts', 'coaching', 'reminders'];
 
 /**
  * The one live voice call of the app. It lives in the Shell, not in the Assistant page, so moving to

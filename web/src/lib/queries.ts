@@ -14,6 +14,7 @@ import type {
   Nudge,
   Patterns,
   Personality,
+  Reminder,
   RecurringBill,
   Savings,
   Transaction,
@@ -90,6 +91,9 @@ export const useSavings = () => useQuery({ queryKey: ['goals', 'savings'], query
 export const usePatterns = () => useQuery({ queryKey: ['coaching', 'patterns'], queryFn: () => api<Patterns>('/insights/patterns') });
 
 /** Last week in three lines; null when there is nothing to sum up yet. */
+/** Checked every half minute, so a reminder shows up close to its time while the app is open. */
+export const useReminders = () =>
+  useQuery({ queryKey: ['reminders'], queryFn: () => api<Reminder[]>('/reminders'), refetchInterval: 30_000, refetchIntervalInBackground: true });
 export const usePersonality = () => useQuery({ queryKey: ['coaching', 'personality'], queryFn: () => api<Personality>('/insights/personality') });
 export const useWeekly = () => useQuery({ queryKey: ['coaching', 'weekly'], queryFn: () => api<WeeklySummary | null>('/coaching/weekly') });
 

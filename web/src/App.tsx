@@ -8,6 +8,7 @@ import Settings from './pages/Settings';
 import Bills from './pages/Bills';
 import Budgets from './pages/Budgets';
 import Goals from './pages/Goals';
+import Reminders from './pages/Reminders';
 import ImportReview from './pages/ImportReview';
 import Overview from './pages/Overview';
 import SignIn from './pages/SignIn';
@@ -41,6 +42,7 @@ export default function App() {
         <Route path="recurring" element={<Bills />} />
         <Route path="budgets" element={<Budgets />} />
         <Route path="goals" element={<Goals />} />
+        <Route path="reminders" element={<Reminders />} />
         <Route path="assistant" element={<Assistant />} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />

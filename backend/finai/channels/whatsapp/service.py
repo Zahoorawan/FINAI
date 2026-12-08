@@ -32,7 +32,7 @@ from finai.channels.whatsapp.cloud import NOT_ALLOWED, OUTSIDE_WINDOW, Cloud, In
 from finai.ingestion.service import ImportClosed, Imports
 from finai.ingestion.sms.parser import read_sms, split_messages
 from finai.ledger import Ledger, NotFound
-from finai.models import Conversation, ImportBatch, PendingAction, User, WhatsAppLink, WhatsAppMessage
+from finai.models import Conversation, ImportBatch, PendingAction, Reminder, User, WhatsAppLink, WhatsAppMessage
 
 log = logging.getLogger("finai.whatsapp")
 
@@ -313,8 +313,30 @@ class Channel:
             self._reply(msg.wa_id, text)
         elif kind == "imp":
             self._import_answer(msg, user, target, accept)
+        elif kind == "rem":
+            self._reminder_answer(msg, user, target, answer)
         else:
             self._reply(msg.wa_id, "That button has expired. Ask me again.")
+
+    def _reminder_answer(self, msg: Inbound, user: User, reminder_id: uuid.UUID, answer: str) -> None:
+        """Done or Snooze 1 hour, pressed under a reminder."""
+        from finai.reminders import ReminderError, reminders, snooze_choices, when_text
+
+        store = reminders(self._s, user.id)
+        try:
+            if answer == "s":
+                v = store.snooze(reminder_id, snooze_choices()["hour"])
+                text = f"Snoozed: I will remind you again {when_text(v.when)}."
+            else:
+                v = store.done(reminder_id)
+                text = (f"Done: {v.reminder.text}." if v.state == "done" else
+                        f"Done for now. Next reminder {when_text(v.when)}.")
+        except LookupError:
+            text = "That reminder was deleted."
+        except ReminderError as exc:
+            text = str(exc) + "."
+        self._s.commit()
+        self._reply(msg.wa_id, text)
 
     def _voice_note(self, msg: Inbound, link: WhatsAppLink, user: User) -> None:
         if self._transcribe is None:
@@ -498,3 +520,48 @@ def send_alerts(session: Session, cloud: Cloud, template: str | None = None, lan
         session.commit()
         sent += 1
     return sent
+
+
+def send_reminders(session: Session, cloud: Cloud, template: str | None = None, language: str = "en",
+                   now: datetime | None = None) -> int:
+    """Send each due reminder once to its owner's linked number, with Done and Snooze buttons.
+
+    A reminder goes out when it falls due and again only if it is snoozed or moves to its next time.
+    Like alerts, free text needs the 24-hour window; outside it an approved template is used when one is
+    set up, and otherwise the reminder waits (it still shows in the app). Reminders more than a day late
+    are not sent, so a server that was off does not flood the user."""
+    from finai.reminders import REPEAT_TEXT, ReminderView
+
+    now = now or _now()
+    when = func.coalesce(Reminder.snoozed_until, Reminder.due_at)
+    rows = session.execute(
+        select(Reminder, WhatsAppLink)
+        .join(WhatsAppLink, WhatsAppLink.user_id == Reminder.user_id)
+        .where(Reminder.done_at.is_(None), WhatsAppLink.wa_id.is_not(None), when <= now, when > now - WINDOW)
+        .order_by(when)
+    ).all()
+    sent = 0
+    for r, link in rows:
+        due = r.snoozed_until or r.due_at
+        if r.notified_for == due:
+            continue
+        label = ReminderView(r, due, "due").label
+        repeat = REPEAT_TEXT[r.repeat]
+        text = f"Reminder: {label}" + (f"\n(repeats {repeat})" if repeat else "")
+        inside = link.last_inbound_at is not None and now - link.last_inbound_at < WINDOW
+        try:
+            if inside:
+                cloud.send_buttons(link.wa_id, text, [(f"rem:{r.id}:d", "Done"), (f"rem:{r.id}:s", "Snooze 1 hour")])
+            elif template:
+                cloud.send_template(link.wa_id, template, language, [f"Reminder: {label}"[:900]])
+            else:
+                continue
+        except WhatsAppError as exc:
+            if exc.code != OUTSIDE_WINDOW:
+                log.warning("whatsapp reminder failed: %s", exc)
+            continue
+        r.notified_for = due
+        session.commit()
+        sent += 1
+    return sent
+

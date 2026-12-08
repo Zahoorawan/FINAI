@@ -11,7 +11,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import func, or_, select
@@ -73,6 +73,20 @@ def _date(value: str | None, default: date | None = None) -> date | None:
         raise ToolError(f"'{value}' is not a date; use YYYY-MM-DD") from exc
 
 
+def _due_time(value: str | None) -> datetime:
+    """'YYYY-MM-DD HH:MM' (or with a T, or a date alone for 9:00 am) in the user's local time."""
+    from finai.reminders import aware
+
+    raw = str(value or "").strip().replace("T", " ")
+    if not raw:
+        raise ToolError("Say when to remind: give 'when' as YYYY-MM-DD HH:MM")
+    try:
+        dt = datetime.fromisoformat(raw) if " " in raw else datetime.fromisoformat(raw + " 09:00")
+    except ValueError as exc:
+        raise ToolError(f"'{value}' is not a time; use YYYY-MM-DD HH:MM") from exc
+    return aware(dt)
+
+
 def _month(value: str | None, today: date) -> date:
     """First day of a 'YYYY-MM' month (default: this month)."""
     if not value:
@@ -106,6 +120,15 @@ def _period_label(start: date | None, end: date | None) -> str:
     if end:
         return f"up to {end:%d %b %Y}"
     return "all your transactions"
+
+
+@dataclass(frozen=True)
+class _Draft:
+    """A reminder not saved yet, shaped enough like `Reminder` to be described."""
+
+    text: str
+    amount: Decimal | None
+    repeat: str
 
 
 # ---- the toolbox ----------------------------------------------------------------------------
@@ -378,6 +401,14 @@ class Toolbox:
             "how": "k-means clusters learned on synthetic Pakistani ledgers; worked out on the FinAI server.",
         }
 
+    def list_reminders(self, args: dict) -> dict:
+        from finai.reminders import REPEAT_TEXT, reminders, when_text
+
+        views = reminders(self._session, self._user_id).list(include_done=False)
+        return {"reminders": [{"what": v.label, "when": when_text(v.when), "repeat": REPEAT_TEXT[v.reminder.repeat] or None,
+                               "due_now": v.state == "due"} for v in views[:MAX_ROWS]],
+                "note": None if views else "No reminders set."}
+
     def weekly_summary(self, args: dict) -> dict:
         c = coach(self._session, self._user_id, self.today)
         w = c.weekly()
@@ -435,6 +466,29 @@ class Toolbox:
             day = "today" if on == self.today else f"on {on:%d %b %Y}"
             return ({"goal_id": str(view.goal.id), "amount": str(amount), "date": on.isoformat(), "note": note},
                     f"Add {rs(amount)} to {view.goal.name}, {day}")
+        if name == "set_reminder":
+            from finai.reminders import REPEAT_TEXT, REPEATS, ReminderError, ReminderView, local, next_after, utcnow, when_text
+
+            what = " ".join(str(args.get("text") or "").split())[:200]
+            if not what:
+                raise ToolError("Say what to remind about")
+            due = _due_time(args.get("when"))
+            repeat = str(args.get("repeat") or "none").lower()
+            if repeat not in REPEATS:
+                raise ToolError("repeat must be none, daily, weekly or monthly")
+            amount = _amount(args["amount"]) if args.get("amount") not in (None, "", 0) else None
+            now = utcnow()
+            if due <= now:
+                if repeat == "none":
+                    raise ToolError(f"That time has passed (it is now {when_text(now, now)}); ask for a time in the future")
+                try:
+                    due = next_after(due, repeat, local(due).day if repeat == "monthly" else None, now)
+                except ReminderError as exc:
+                    raise ToolError(str(exc)) from exc
+            view = ReminderView(_Draft(what, amount, repeat), due, "upcoming")
+            summary = f"Remind you: {view.label}, {when_text(due, now)}" + (f", {REPEAT_TEXT[repeat]}" if repeat != "none" else "")
+            return ({"text": what, "when": local(due).isoformat(), "repeat": repeat,
+                     "amount": str(amount) if amount else None}, summary)
         raise ToolError(f"Unknown change '{name}'")
 
     def apply(self, name: str, args: dict) -> dict:
@@ -459,6 +513,16 @@ class Toolbox:
             except (GoalError, LookupError) as exc:
                 raise ToolError(str(exc)) from exc
             return {"contribution_id": str(c.id)}
+        if name == "set_reminder":
+            from finai.reminders import ReminderError, reminders
+
+            try:
+                r = reminders(self._session, self._user_id).create(
+                    args["text"], datetime.fromisoformat(args["when"]), args.get("repeat") or "none",
+                    Decimal(args["amount"]) if args.get("amount") else None, via="assistant")
+            except ReminderError as exc:
+                raise ToolError(str(exc)) from exc
+            return {"reminder_id": str(r.id)}
         raise ToolError(f"Unknown change '{name}'")
 
     # -- dispatch
@@ -477,6 +541,7 @@ class Toolbox:
             "spending_patterns": self.spending_patterns,
             "weekly_summary": self.weekly_summary,
             "money_personality": self.money_personality,
+            "list_reminders": self.list_reminders,
         }.get(name)
         if fn is None:
             raise ToolError(f"Unknown tool '{name}'")
@@ -573,6 +638,8 @@ TOOLS: list[Tool] = [
          "(for example Steady Saver, Lifestyle Spender, Stretched Spender), the habits that put them there with "
          "their numbers, and one tip. Use for 'what kind of spender am I', 'my money personality', 'am I a saver'.",
          {"type": "object", "properties": {}}),
+    Tool("list_reminders", "The user's reminders that are due now or coming up, with when and how often they repeat.",
+         {"type": "object", "properties": {}}),
     Tool("weekly_summary", "Last week in three lines (what changed, one win, one thing to watch) plus nudges for right "
          "now (budget at risk, salary just arrived, weekend ahead). Use for 'how did I do this week', 'how am I doing'.",
          {"type": "object", "properties": {}}),
@@ -597,6 +664,14 @@ TOOLS: list[Tool] = [
              "date": {"type": "string", "description": "YYYY-MM-DD, default today"},
              "note": {"type": "string"}},
           "required": ["goal", "amount"]}, write=True),
+    Tool("set_reminder", "Propose a reminder for the user: once, or repeating daily, weekly or monthly. FinAI shows "
+         "it in the app when it is due and sends it on WhatsApp if the number is linked. The user must confirm.",
+         {"type": "object", "properties": {
+             "text": {"type": "string", "description": "What to remind about, short, e.g. 'Pay the K-Electric bill'"},
+             "when": {"type": "string", "description": "Local time YYYY-MM-DD HH:MM; use 09:00 if the user gave no time"},
+             "repeat": {"type": "string", "enum": ["none", "daily", "weekly", "monthly"]},
+             "amount": {"type": "number", "description": "Rupees, only if the user gave an amount"}},
+          "required": ["text", "when"]}, write=True),
 ]
 TOOL_BY_NAME = {t.name: t for t in TOOLS}
 
@@ -636,8 +711,10 @@ ACTIVITY: dict[str, Callable[[dict], str]] = {
     "spending_patterns": lambda a: "Looked for patterns in your spending",
     "weekly_summary": lambda a: "Summed up your week",
     "money_personality": lambda a: "Worked out your money personality",
+    "list_reminders": lambda a: "Checked your reminders",
     "log_transaction": lambda a: "Prepared a transaction for you to confirm",
     "set_budget": lambda a: "Prepared a budget change for you to confirm",
     "add_goal_contribution": lambda a: "Prepared a goal contribution for you to confirm",
+    "set_reminder": lambda a: "Prepared a reminder for you to confirm",
     "answer_pending_change": lambda a: "Saved the change you confirmed" if a.get("accept") else "Cancelled the change",
 }

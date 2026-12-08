@@ -390,3 +390,24 @@ class WhatsAppMessage(Base):
     wa_id: Mapped[str] = mapped_column(String(32), index=True)
     kind: Mapped[str] = mapped_column(String(20))
     created_at: Mapped[datetime] = _created()
+
+
+class Reminder(Base):
+    """Something the user asked to be reminded of, once or on repeat (milestone 11)."""
+
+    __tablename__ = "reminders"
+    __table_args__ = (CheckConstraint("repeat in ('none','daily','weekly','monthly')"),
+                      CheckConstraint("amount IS NULL OR amount > 0"))
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _user_fk()
+    text: Mapped[str] = mapped_column(Text)
+    amount: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)  # the next (or only) time it is due
+    repeat: Mapped[str] = mapped_column(String(10), default="none")
+    month_day: Mapped[int | None] = mapped_column()  # monthly: the day asked for, kept when a month is shorter
+    snoozed_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # pushes this occurrence back
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # a one-off reminder that is finished
+    notified_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # the time last sent on WhatsApp
+    created_via: Mapped[str] = mapped_column(String(20), default="web")  # web, assistant, whatsapp, voice
+    created_at: Mapped[datetime] = _created()

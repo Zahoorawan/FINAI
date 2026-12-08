@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   ChevronLeft,
   ChevronRight,
+  AlarmClock,
   Goal,
   LayoutGrid,
   LogOut,
@@ -18,12 +19,13 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 
 import { useAuth } from '@/lib/auth-context';
 import { monthLabel, shiftMonth, thisMonth, type Month } from '@/lib/format';
-import { useAccounts } from '@/lib/queries';
+import { useAccounts, useReminders } from '@/lib/queries';
 import { useWorkspace, WorkspaceContext, type Workspace } from '@/lib/workspace';
 
 import { cx } from '@/lib/cx';
 
 import { AddDialog, type AddMode } from './AddDialog';
+import { ReminderWatcher } from './ReminderWatcher';
 import { VoiceProvider } from './VoiceProvider';
 
 
@@ -33,8 +35,9 @@ const NAV = [
   { to: '/budgets', label: 'Budgets', icon: Wallet, key: '3' },
   { to: '/goals', label: 'Goals', icon: Goal, key: '4' },
   { to: '/recurring', label: 'Bills and subscriptions', icon: Repeat, key: '5' },
-  { to: '/assistant', label: 'Assistant', icon: MessageCircle, key: '6' },
-  { to: '/settings', label: 'Settings', icon: Settings, key: '7' },
+  { to: '/reminders', label: 'Reminders', icon: AlarmClock, key: '6' },
+  { to: '/assistant', label: 'Assistant', icon: MessageCircle, key: '7' },
+  { to: '/settings', label: 'Settings', icon: Settings, key: '8' },
 ];
 
 export function Shell() {
@@ -57,6 +60,7 @@ export function Shell() {
   return (
     <WorkspaceContext.Provider value={workspace}>
       <VoiceProvider>
+      <ReminderWatcher />
       <div className="flex min-h-screen">
         <Sidebar onSearch={() => setPaletteOpen(true)} onAdd={() => setAddMode('sms')} />
         <main className="m-2 ml-0 flex min-w-0 flex-1 flex-col rounded-2xl bg-page shadow-[0_0_0_1px_var(--color-line)]">
@@ -86,6 +90,8 @@ function PageFade({ children }: { children: ReactNode }) {
 function Sidebar({ onSearch, onAdd }: { onSearch: () => void; onAdd: () => void }) {
   const { user, signOut } = useAuth();
   const accounts = useAccounts();
+  const reminders = useReminders();
+  const dueCount = (reminders.data ?? []).filter((r) => r.state === 'due').length;
   return (
     <aside className="sticky top-0 flex h-screen w-[248px] shrink-0 flex-col gap-6 px-3 py-4">
       <div className="flex items-center gap-2.5 px-2">
@@ -127,6 +133,11 @@ function Sidebar({ onSearch, onAdd }: { onSearch: () => void; onAdd: () => void 
               <>
                 <Icon size={16} strokeWidth={1.75} className={isActive ? 'text-accent' : 'text-ink-3'} />
                 {label}
+                {to === '/reminders' && dueCount ? (
+                  <span className="num ml-auto rounded-full bg-warning px-1.5 text-[11px] leading-[18px] font-medium text-white" aria-label={`${dueCount} due`}>
+                    {dueCount}
+                  </span>
+                ) : null}
               </>
             )}
           </NavLink>

@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     wa_allow_unsigned: bool = False
     wa_alert_template: str | None = None  # an approved template for alerts outside the 24-hour window
     wa_alert_template_language: str = "en"
+    timezone: str = "Asia/Karachi"  # reminders are set and sent in this time zone
     categoriser_model_dir: Path = Path(__file__).resolve().parents[2] / "models" / "categoriser"
 
 

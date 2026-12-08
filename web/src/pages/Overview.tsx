@@ -1,6 +1,6 @@
 import NumberFlow from '@number-flow/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, ChevronDown, FileText, Lightbulb, MessageSquareText, PenLine, X } from 'lucide-react';
+import { ArrowRight, BellRing, Check, ChevronDown, FileText, Lightbulb, MessageSquareText, PenLine, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -11,10 +11,11 @@ import { useWorkspace } from '@/lib/workspace';
 import { TxnTable } from '@/components/TxnTable';
 import { Button, PageHeader, Skeleton } from '@/components/ui';
 import { cx } from '@/lib/cx';
+import { reminderLabel, useReminderActions } from '@/lib/reminders';
 import { useIntro, useToday } from '@/lib/hooks';
 import { ApiError, post } from '@/lib/api';
 import { daysUntil, dueLabel, money, monthLabel, monthRange, pctChange, shiftMonth, shortDate, thisMonth } from '@/lib/format';
-import { useAnomalies, useBudgetStatus, useDaily, useForecast, useMonths, useMonthSummary, useNudges, usePatterns, usePersonality, useRecurring, useTransactions, useWeekly } from '@/lib/queries';
+import { useAnomalies, useBudgetStatus, useDaily, useForecast, useMonths, useMonthSummary, useNudges, usePatterns, usePersonality, useRecurring, useReminders, useTransactions, useWeekly } from '@/lib/queries';
 import type { Anomaly, Habit, Insight } from '@/lib/types';
 
 export default function Overview() {
@@ -62,6 +63,7 @@ export default function Overview() {
       />
 
       {isCurrent ? <BudgetsAtRisk /> : null}
+      {isCurrent ? <DueReminders /> : null}
       {isCurrent ? <Nudges /> : null}
 
       <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="This month in numbers">
@@ -188,6 +190,39 @@ function BudgetsAtRisk() {
 }
 
 /** Nudges for right now: salary just arrived, a costly weekend ahead, bills bunching up. Budget nudges are on the banner above. */
+function DueReminders() {
+  const reminders = useReminders();
+  const { done, snooze } = useReminderActions();
+  const due = (reminders.data ?? []).filter((r) => r.state === 'due');
+  if (!due.length) return null;
+  return (
+    <ul className="flex flex-col gap-2" aria-label="Reminders due">
+      {due.slice(0, 4).map((r) => (
+        <li key={r.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-warning/12 px-4 py-2.5 text-[14px] text-ink">
+          <BellRing size={15} className="shrink-0 text-warning" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="font-medium">Reminder:</span> {reminderLabel(r)}
+            <span className="text-ink-3"> · {r.when_text}</span>
+          </span>
+          <span className="flex gap-1.5">
+            <Button kind="primary" icon={<Check size={14} />} onClick={() => done.mutate(r.id)}>
+              Done
+            </Button>
+            <Button onClick={() => snooze.mutate({ id: r.id, choice: 'hour' })}>1 hour</Button>
+          </span>
+        </li>
+      ))}
+      {due.length > 4 ? (
+        <li className="px-1 text-[13px]">
+          <Link to="/reminders" className="text-accent hover:underline">
+            {due.length - 4} more due
+          </Link>
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
 function Nudges() {
   const nudges = useNudges();
   const rows = (nudges.data ?? []).filter((n) => n.kind !== 'budget');

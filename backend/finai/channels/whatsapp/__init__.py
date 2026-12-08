@@ -217,4 +217,31 @@ def start_alerts() -> asyncio.Task | None:
     return asyncio.create_task(loop())
 
 
-__all__ = ["configured", "router", "send_alerts_now", "start_alerts", "warn_if_unsigned"]
+REMINDER_EVERY_SECONDS = 60
+
+
+def send_reminders_now() -> int:
+    s = get_settings()
+    with _session_factory()() as session:
+        return service.send_reminders(session, cloud(), s.wa_alert_template, s.wa_alert_template_language)
+
+
+def start_reminders() -> asyncio.Task | None:
+    """Every minute, send due reminders to linked numbers. Only when WhatsApp is configured."""
+    if not configured():
+        return None
+
+    async def loop() -> None:
+        await asyncio.sleep(20)
+        while True:
+            try:
+                await asyncio.to_thread(send_reminders_now)
+            except Exception:  # noqa: BLE001 - try again next minute
+                log.exception("whatsapp reminders failed")
+            await asyncio.sleep(REMINDER_EVERY_SECONDS)
+
+    return asyncio.create_task(loop())
+
+
+__all__ = ["configured", "router", "send_alerts_now", "send_reminders_now", "start_alerts", "start_reminders",
+           "warn_if_unsigned"]
