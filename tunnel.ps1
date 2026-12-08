@@ -1,5 +1,6 @@
 # Gives the local FinAI API a public HTTPS address for Meta's WhatsApp webhook, free and without an
-# account: a Cloudflare "quick tunnel" (https://<random>.trycloudflare.com -> http://localhost:8000).
+# account: a Cloudflare "quick tunnel" (https://<random>.trycloudflare.com -> the FinAI API on this computer).
+# The API is found on ports 8000-8020 by its own name, so another program on 8000 is never tunnelled by mistake.
 # Start the API first (.\start.ps1). Keep this window open while you use WhatsApp; Ctrl+C stops it.
 # The address changes every time the tunnel starts, so paste the new one into Meta each time.
 $ErrorActionPreference = 'Stop'
@@ -23,12 +24,23 @@ if (-not $cf) {
     if (-not $cf) { throw 'cloudflared was not found after installing. Open a new PowerShell window and run .\tunnel.ps1 again.' }
 }
 
-try { Invoke-RestMethod http://localhost:8000/api/health -TimeoutSec 3 | Out-Null }
-catch { Write-Host 'The FinAI API is not answering on http://localhost:8000. Start it first (.\start.ps1).' -ForegroundColor Yellow }
+# Find FinAI's API: start.ps1 moves it off 8000 when another program holds that port.
+$port = $null
+foreach ($p in 8000..8020) {
+    try {
+        $spec = Invoke-RestMethod "http://localhost:$p/openapi.json" -TimeoutSec 2
+        if ($spec.info.title -eq 'FinAI API') { $port = $p; break }
+    } catch { }
+}
+if (-not $port) {
+    Write-Host 'The FinAI API is not running. Start it first (.\start.ps1), then run this again.' -ForegroundColor Red
+    exit 1
+}
+Write-Host "FinAI API found on port $port." -ForegroundColor Green
 
 $log = Join-Path $env:TEMP 'finai-tunnel.log'
 Remove-Item $log -ErrorAction SilentlyContinue
-$proc = Start-Process $cf -ArgumentList 'tunnel', '--no-autoupdate', '--url', 'http://localhost:8000' -NoNewWindow -PassThru -RedirectStandardError $log
+$proc = Start-Process $cf -ArgumentList 'tunnel', '--no-autoupdate', '--url', "http://localhost:$port" -NoNewWindow -PassThru -RedirectStandardError $log
 
 $url = $null
 for ($i = 0; $i -lt 60 -and -not $url; $i++) {
