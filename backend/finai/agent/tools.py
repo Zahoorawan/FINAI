@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from finai.anomalies import alerts
 from finai.budgets import BudgetError, budgets
+from finai.coaching import MIN_DAYS_NOTE, coach
 from finai.forecasting import project_categories, project_month
 from finai.forecasting.calendar import month_end
 from finai.goals import GoalError, Scenario, goals
@@ -349,6 +350,29 @@ class Toolbox:
         flags = alerts(self._session, self._user_id).open()
         return {"alerts": [{"reason": f.detail, "transaction": txn_row(f.transaction)} for f in flags[:MAX_ROWS]]}
 
+    def spending_patterns(self, args: dict) -> dict:
+        c = coach(self._session, self._user_id, self.today)
+        found = c.patterns()
+        out = {"days_of_history": c.history().days,
+               "patterns": [{"pattern": i.title, "detail": i.detail, "tone": i.tone, "change_pct": i.change_pct,
+                             "rupees_a_month": _money(i.monthly_effect)} for i in found]}
+        if c.history().days < 28:
+            out["note"] = MIN_DAYS_NOTE
+        elif not found:
+            out["note"] = "No strong pattern: spending is steady across paydays, weekends and categories."
+        return out
+
+    def weekly_summary(self, args: dict) -> dict:
+        c = coach(self._session, self._user_id, self.today)
+        w = c.weekly()
+        return {
+            "week": f"{w.start.isoformat()} to {w.end.isoformat()}" if w else None,
+            "summary": w.lines if w else [],
+            "spent": _money(w.spent) if w else 0,
+            "usual_everyday_week": _money(w.usual) if w and w.usual is not None else None,
+            "right_now": [n.text for n in c.nudges()],
+        }
+
     # -- writes: propose (validate and describe), then apply after the user confirms
 
     def propose(self, name: str, args: dict) -> tuple[dict, str]:
@@ -434,6 +458,8 @@ class Toolbox:
             "goal_what_if": self.goal_what_if,
             "recurring_bills": self.recurring,
             "unusual_activity": self.unusual,
+            "spending_patterns": self.spending_patterns,
+            "weekly_summary": self.weekly_summary,
         }.get(name)
         if fn is None:
             raise ToolError(f"Unknown tool '{name}'")
@@ -522,6 +548,13 @@ TOOLS: list[Tool] = [
          {"type": "object", "properties": {"direction": {"type": "string", "enum": ["debit", "credit"]}}}),
     Tool("unusual_activity", "Open alerts for unusual transactions (charged twice, far above usual, new merchant at night).",
          {"type": "object", "properties": {}}),
+    Tool("spending_patterns", "Habits in the user's spending compared with their own normal: the week after payday, "
+         "weekends against weekdays, weekend spending rising or falling, categories up or down, a busiest weekday. "
+         "Use for 'what are my habits', 'why do I overspend', 'when do I spend most'.",
+         {"type": "object", "properties": {}}),
+    Tool("weekly_summary", "Last week in three lines (what changed, one win, one thing to watch) plus nudges for right "
+         "now (budget at risk, salary just arrived, weekend ahead). Use for 'how did I do this week', 'how am I doing'.",
+         {"type": "object", "properties": {}}),
     Tool("log_transaction", "Propose recording a cash or manual expense or income. The user must confirm before it is saved.",
          {"type": "object", "properties": {
              "amount": {"type": "number"},
@@ -579,6 +612,8 @@ ACTIVITY: dict[str, Callable[[dict], str]] = {
     "goal_what_if": lambda a: f"Tried a what-if for {a.get('goal') or 'your goal'}",
     "recurring_bills": lambda a: "Looked at bills and subscriptions",
     "unusual_activity": lambda a: "Checked unusual activity",
+    "spending_patterns": lambda a: "Looked for patterns in your spending",
+    "weekly_summary": lambda a: "Summed up your week",
     "log_transaction": lambda a: "Prepared a transaction for you to confirm",
     "set_budget": lambda a: "Prepared a budget change for you to confirm",
     "add_goal_contribution": lambda a: "Prepared a goal contribution for you to confirm",

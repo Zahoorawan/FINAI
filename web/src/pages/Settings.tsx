@@ -200,7 +200,7 @@ function WhatsAppCard() {
             </span>
           </label>
           <p className="pl-7 text-[12px] text-ink-3">
-            A budget likely to go over, a bill due tomorrow, unusual activity. At most once each, checked every hour.{' '}
+            A budget likely to go over, a bill due tomorrow, unusual activity, nudges when your salary comes in or before a costly weekend, and a three-line summary of your week every Monday. At most once each, checked every hour.{' '}
             {s.template
               ? 'Sent any time.'
               : 'WhatsApp lets FinAI write first only within 24 hours of your last message to it, so alerts wait for that window.'}

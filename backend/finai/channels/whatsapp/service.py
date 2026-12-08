@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from finai.agent import AssistantError, Toolbox, assistant
 from finai.agent.tools import rs
+from finai.coaching import coach, last_week
 from finai.channels.whatsapp.cloud import NOT_ALLOWED, OUTSIDE_WINDOW, Cloud, Inbound, WhatsAppError
 from finai.ingestion.service import ImportClosed, Imports
 from finai.ingestion.sms.parser import read_sms, split_messages
@@ -434,7 +435,23 @@ def _alert_items(session: Session, user: User, today: date) -> list[tuple[str, s
         t = a["transaction"]
         items.append((f"unusual:{t['date']}:{t['amount']}:{t['description']}",
                       f"- Unusual: {rs(t['amount'])} at {t['description'] or 'unknown'} on {t['date']}. {a['reason']}"))
+    # Coaching nudges at the moment of risk. Budget nudges are left out: the budget lines above cover them.
+    for n in coach(session, user.id, today).nudges():
+        if n.kind != "budget":
+            items.append((n.key, f"- {n.text}"))
     return items
+
+
+def _weekly_item(session: Session, user: User, today: date, sent: list[str]) -> tuple[str, str] | None:
+    """Last week's three-line summary, once a week, when there was any spending to sum up."""
+    start, _ = last_week(today)
+    key = f"weekly:{start.isoformat()}"
+    if key in sent:
+        return None
+    w = coach(session, user.id, today).weekly()
+    if w is None or w.spent == 0:
+        return None
+    return key, w.text()
 
 
 def send_alerts(session: Session, cloud: Cloud, template: str | None = None, language: str = "en",
@@ -449,22 +466,35 @@ def send_alerts(session: Session, cloud: Cloud, template: str | None = None, lan
                                                            WhatsAppLink.wa_id.is_not(None))):
         user = session.get(User, link.user_id)
         items = [(k, line) for k, line in _alert_items(session, user, today) if k not in (link.alerts_sent or [])]
-        if not items:
+        weekly = _weekly_item(session, user, today, link.alerts_sent or [])
+        if not items and not weekly:
             continue
         inside = link.last_inbound_at is not None and now - link.last_inbound_at < WINDOW
+        done: list[str] = []
         try:
             if inside:
-                cloud.send_text(link.wa_id, "FinAI alert\n" + "\n".join(line for _, line in items[:6]))
+                if items:
+                    cloud.send_text(link.wa_id, "FinAI alert\n" + "\n".join(line for _, line in items[:6]))
+                    done += [k for k, _ in items]
+                if weekly:
+                    cloud.send_text(link.wa_id, "Your week with FinAI\n" + weekly[1])
+                    done.append(weekly[0])
             elif template:
-                summary = "; ".join(line.removeprefix("- ") for _, line in items[:3])
-                cloud.send_template(link.wa_id, template, language, [summary[:900]])
+                if items:
+                    summary = "; ".join(line.removeprefix("- ") for _, line in items[:3])
+                    cloud.send_template(link.wa_id, template, language, [summary[:900]])
+                    done += [k for k, _ in items]
+                if weekly:
+                    cloud.send_template(link.wa_id, template, language, [weekly[1].replace("\n", " ")[:900]])
+                    done.append(weekly[0])
             else:
                 continue
         except WhatsAppError as exc:
             if exc.code != OUTSIDE_WINDOW:
                 log.warning("whatsapp alert failed: %s", exc)
-            continue
-        link.alerts_sent = [*(link.alerts_sent or []), *(k for k, _ in items)][-200:]
+            if not done:
+                continue
+        link.alerts_sent = [*(link.alerts_sent or []), *done][-200:]
         session.commit()
         sent += 1
     return sent

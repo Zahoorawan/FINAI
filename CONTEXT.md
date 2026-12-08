@@ -33,3 +33,8 @@ Words the code and the report use with one meaning each.
 - **Customer-service window**: the 24 hours after a user's last WhatsApp message, when FinAI may write to them freely; outside it only approved templates.
 - **Barge-in**: the user talking over the assistant; it stops speaking and listens.
 - **What-if scenario**: a change to monthly saving (cut a category by an amount, or save an extra amount) and the completion date it gives, next to saving as now.
+- **Everyday spending**: expense categories that reflect day-to-day choices (groceries, dining, transport, shopping...). Rent, utilities, mobile, education, subscriptions, fees, family transfers, charity, health and "other" are left out of behaviour patterns because they fall on fixed dates, come in lumps or are uncategorised.
+- **Behaviour insight (pattern)**: a habit in everyday spending compared with the user's own normal: **payday week**, **weekend** (a weekend day against a weekday), **weekend trend** (last four weekends against the four before), **category rising / falling** (last 28 days against the 12 weeks before), **busiest day**. Each has a tone (`watch`, `good`, `info`), one sentence with its numbers and a **monthly effect** in rupees, which ranks them. Made by `finai.coaching`.
+- **Payday**: the day the largest income (salary first) arrived in a month.
+- **Weekly summary**: last Monday-to-Sunday week in three lines: what changed, one **win**, one thing to **watch**.
+- **Nudge**: a message for right now, at the moment of risk: a budget at risk (with the amount a day that keeps it in), salary just arrived after a costly payday week, a weekend ahead when weekends cost more, two or more bills in the next three days. Each has a **key** so WhatsApp sends it once.

@@ -11,9 +11,12 @@ import type {
   MonthForecast,
   MonthSummary,
   MonthTotal,
+  Nudge,
+  Patterns,
   RecurringBill,
   Savings,
   Transaction,
+  WeeklySummary,
 } from './types';
 
 export const useCategories = () => useQuery({ queryKey: ['categories'], queryFn: () => api<Category[]>('/categories'), staleTime: Infinity });
@@ -81,3 +84,11 @@ export const useBudgetStatus = () => useQuery({ queryKey: ['budgets', 'status'],
 export const useGoals = () => useQuery({ queryKey: ['goals'], queryFn: () => api<Goal[]>('/goals') });
 
 export const useSavings = () => useQuery({ queryKey: ['goals', 'savings'], queryFn: () => api<Savings>('/goals/savings') });
+
+/** Behaviour insights: payday week, weekends, categories rising or falling. */
+export const usePatterns = () => useQuery({ queryKey: ['coaching', 'patterns'], queryFn: () => api<Patterns>('/insights/patterns') });
+
+/** Last week in three lines; null when there is nothing to sum up yet. */
+export const useWeekly = () => useQuery({ queryKey: ['coaching', 'weekly'], queryFn: () => api<WeeklySummary | null>('/coaching/weekly') });
+
+export const useNudges = () => useQuery({ queryKey: ['coaching', 'nudges'], queryFn: () => api<Nudge[]>('/coaching/nudges') });

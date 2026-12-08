@@ -1,6 +1,6 @@
 import NumberFlow from '@number-flow/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, FileText, MessageSquareText, PenLine, X } from 'lucide-react';
+import { ArrowRight, FileText, Lightbulb, MessageSquareText, PenLine, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -14,8 +14,8 @@ import { cx } from '@/lib/cx';
 import { useIntro, useToday } from '@/lib/hooks';
 import { ApiError, post } from '@/lib/api';
 import { daysUntil, dueLabel, money, monthLabel, monthRange, pctChange, shiftMonth, shortDate, thisMonth } from '@/lib/format';
-import { useAnomalies, useBudgetStatus, useDaily, useForecast, useMonths, useMonthSummary, useRecurring, useTransactions } from '@/lib/queries';
-import type { Anomaly } from '@/lib/types';
+import { useAnomalies, useBudgetStatus, useDaily, useForecast, useMonths, useMonthSummary, useNudges, usePatterns, useRecurring, useTransactions, useWeekly } from '@/lib/queries';
+import type { Anomaly, Insight } from '@/lib/types';
 
 export default function Overview() {
   const { month, openAdd } = useWorkspace();
@@ -62,6 +62,7 @@ export default function Overview() {
       />
 
       {isCurrent ? <BudgetsAtRisk /> : null}
+      {isCurrent ? <Nudges /> : null}
 
       <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="This month in numbers">
         <Stat i={0} intro={intro} label="Spent" value={spent} loading={!s}>
@@ -121,6 +122,11 @@ export default function Overview() {
         </Panel>
       </section>
 
+      <section className="grid grid-cols-1 gap-3 xl:grid-cols-3" aria-label="Coaching">
+        <YourWeek i={6} intro={intro} />
+        <SpendingPatterns i={6} intro={intro} />
+      </section>
+
       <section className="grid grid-cols-1 gap-3 xl:grid-cols-3">
         <UnusualActivity i={6} intro={intro} />
         <ComingUp i={7} intro={intro} />
@@ -176,6 +182,106 @@ function BudgetsAtRisk() {
         Budgets <ArrowRight size={14} />
       </span>
     </Link>
+  );
+}
+
+/** Nudges for right now: salary just arrived, a costly weekend ahead, bills bunching up. Budget nudges are on the banner above. */
+function Nudges() {
+  const nudges = useNudges();
+  const rows = (nudges.data ?? []).filter((n) => n.kind !== 'budget');
+  if (!rows.length) return null;
+  return (
+    <ul className="flex flex-col gap-2" aria-label="Nudges">
+      {rows.map((n) => (
+        <li key={n.key} className="flex items-center gap-3 rounded-xl bg-accent-soft px-4 py-3 text-[14px] text-ink">
+          <Lightbulb size={15} className="shrink-0 text-accent" aria-hidden />
+          <span className="flex-1">{n.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const TONE: Record<Insight['tone'], { dot: string; label: string }> = {
+  watch: { dot: 'bg-warning', label: 'extra a month' },
+  good: { dot: 'bg-accent', label: 'less a month' },
+  info: { dot: 'bg-ink-3', label: '' },
+};
+
+function YourWeek({ i, intro }: { i: number; intro: boolean }) {
+  const weekly = useWeekly();
+  const w = weekly.data;
+  return (
+    <Panel i={i} intro={intro} title="Your week" subtitle={w ? `${shortDate(w.start)} to ${shortDate(w.end)}` : 'Last Monday to Sunday'}>
+      {weekly.isLoading ? (
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-10" />
+          <Skeleton className="h-8" />
+          <Skeleton className="h-8" />
+        </div>
+      ) : w ? (
+        <ul className="flex flex-col gap-3 text-[14px]">
+          {w.lines.map((line) => {
+            const [, label, rest] = /^(Win|Watch):\s*(.*)$/.exec(line) ?? [null, null, line];
+            return (
+              <li key={line} className="flex gap-2.5">
+                <span aria-hidden className={cx('mt-[7px] size-1.5 shrink-0 rounded-full', label === 'Win' ? 'bg-accent' : label === 'Watch' ? 'bg-warning' : 'bg-ink-2')} />
+                <span>
+                  {label ? <span className="font-medium">{label}: </span> : null}
+                  {rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : null}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="text-[13px] text-ink-3">Your first weekly summary appears after a week of transactions.</p>
+      )}
+    </Panel>
+  );
+}
+
+function SpendingPatterns({ i, intro }: { i: number; intro: boolean }) {
+  const patterns = usePatterns();
+  const p = patterns.data;
+  return (
+    <Panel
+      i={i}
+      intro={intro}
+      title="Your spending patterns"
+      subtitle="Habits FinAI found in your everyday spending, compared with your own normal"
+      className="xl:col-span-2"
+      flush
+    >
+      {!p ? (
+        <div className="flex flex-col gap-2 px-5 pb-4">
+          <Skeleton className="h-11" />
+          <Skeleton className="h-11" />
+        </div>
+      ) : p.patterns.length ? (
+        <ul className="flex flex-col">
+          {p.patterns.slice(0, 6).map((x) => (
+            <li key={`${x.kind}:${x.category ?? ''}`} className="flex items-center gap-4 border-t border-line px-5 py-2.5">
+              <span aria-hidden className={cx('size-1.5 shrink-0 rounded-full', TONE[x.tone].dot)} />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="text-[14px]">{x.title}</span>
+                <span className="text-[12px] text-ink-3">{x.detail}</span>
+              </div>
+              {x.tone !== 'info' ? (
+                <span className="flex shrink-0 flex-col items-end">
+                  <span className={cx('num text-[14px]', x.tone === 'watch' ? 'text-warning' : 'text-accent')}>{money(Math.abs(x.monthly_effect))}</span>
+                  <span className="text-[11px] text-ink-3">{TONE[x.tone].label}</span>
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="px-5 pb-5 text-[13px] text-ink-3">
+          {p.note ?? 'No strong habits stand out: your spending is steady across paydays, weekends and categories.'}
+        </p>
+      )}
+    </Panel>
   );
 }
 

@@ -231,3 +231,42 @@ export interface WhatIf {
   goal: Goal;
   scenarios: ScenarioResult[];
 }
+
+/** A habit in the user's spending, compared with their own normal. */
+export interface Insight {
+  kind: 'payday_week' | 'weekend' | 'weekend_trend' | 'category_rising' | 'category_falling' | 'busiest_day';
+  /** watch: costs money; good: a win; info: worth knowing */
+  tone: 'watch' | 'good' | 'info';
+  title: string;
+  detail: string;
+  change_pct: number;
+  /** rupees a month the pattern adds (+) or saves (-) */
+  monthly_effect: number;
+  category: string | null;
+  figures: Record<string, number | string>;
+}
+
+export interface Patterns {
+  days_of_history: number;
+  enough_history: boolean;
+  note: string | null;
+  patterns: Insight[];
+}
+
+/** Last Monday-to-Sunday week in three lines: what changed, one win, one thing to watch. */
+export interface WeeklySummary {
+  start: string;
+  end: string;
+  spent: number;
+  everyday: number;
+  usual: number | null;
+  top_category: string | null;
+  lines: string[];
+}
+
+export interface Nudge {
+  key: string;
+  kind: 'budget' | 'payday' | 'weekend' | 'bills';
+  level: 'warning' | 'heads_up';
+  text: string;
+}

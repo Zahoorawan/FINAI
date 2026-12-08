@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from finai import voice
-from finai.api import assistant, plans
+from finai.api import assistant, coaching, plans
 from finai.api.routes import router
 from finai.channels import whatsapp
 from finai.config import get_settings
@@ -44,6 +44,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(router, prefix="/api")
     app.include_router(plans.router, prefix="/api")
+    app.include_router(coaching.router, prefix="/api")
     app.include_router(assistant.router, prefix="/api")
     app.include_router(voice.router, prefix="/api")
     app.include_router(whatsapp.router, prefix="/api")
