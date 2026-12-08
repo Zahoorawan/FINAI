@@ -1,21 +1,11 @@
-import { CircleDot, Mic, MicOff, PhoneOff, RotateCcw, Volume2, X } from 'lucide-react';
+import { CircleDot, Mic, MicOff, Minimize2, PhoneOff, RotateCcw, Volume2, X } from 'lucide-react';
 import { useEffect, useRef, type RefObject } from 'react';
 
 import { ActionCard } from '@/components/ActionCard';
 import { Button, Notice } from '@/components/ui';
 import type { AssistantAction } from '@/lib/assistant';
 import { cx } from '@/lib/cx';
-import type { CallState, VoiceItem } from '@/lib/voice';
-
-const LABEL: Record<CallState, string> = {
-  idle: 'Starting',
-  connecting: 'Connecting',
-  listening: 'Listening',
-  thinking: 'Thinking',
-  speaking: 'Speaking',
-  ended: 'Call ended',
-  error: 'Not connected',
-};
+import { CALL_LABEL as LABEL, type CallState, type VoiceItem } from '@/lib/voice';
 
 interface Props {
   state: CallState;
@@ -27,13 +17,15 @@ interface Props {
   onMute: () => void;
   onEnd: () => void;
   onClose: () => void;
+  /** Keep the call going and show it as a small bubble, so other pages can be used. */
+  onMinimise?: () => void;
   onRetry: () => void;
   onTestSound: () => void;
   onResolve: (a: AssistantAction, accept: boolean) => Promise<void>;
 }
 
 /** The full-panel voice chat: an orb that follows whoever is talking, the live transcript, mute and end. */
-export function VoiceMode({ state, items, muted, error, micLevel, botLevel, onMute, onEnd, onClose, onRetry, onTestSound, onResolve }: Props) {
+export function VoiceMode({ state, items, muted, error, micLevel, botLevel, onMute, onEnd, onClose, onMinimise, onRetry, onTestSound, onResolve }: Props) {
   const live = state === 'connecting' || state === 'listening' || state === 'thinking' || state === 'speaking';
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -62,6 +54,16 @@ export function VoiceMode({ state, items, muted, error, micLevel, botLevel, onMu
           <Button kind="ghost" icon={<Volume2 size={15} />} onClick={onTestSound} title="Plays a short tone to check your speakers">
             Test sound
           </Button>
+          {live && onMinimise ? (
+            <Button
+              kind="ghost"
+              icon={<Minimize2 size={15} />}
+              onClick={onMinimise}
+              title="Keep talking while you use other pages. The call shows as a small bubble you can drag to either side."
+            >
+              Minimise
+            </Button>
+          ) : null}
           {!live ? (
             <Button kind="ghost" className="size-9 px-0" aria-label="Back to the chat" onClick={onClose}>
               <X size={16} />
@@ -146,7 +148,20 @@ export function VoiceMode({ state, items, muted, error, micLevel, botLevel, onMu
  * speaking, breathes while thinking, and stays still (only the label changes) when the
  * user prefers reduced motion. Levels are read from refs every frame, outside React.
  */
-function Orb({ state, muted, micLevel, botLevel }: { state: CallState; muted: boolean; micLevel: RefObject<number>; botLevel: RefObject<number> }) {
+export function Orb({
+  state,
+  muted,
+  micLevel,
+  botLevel,
+  size = 176,
+}: {
+  state: CallState;
+  muted: boolean;
+  micLevel: RefObject<number>;
+  botLevel: RefObject<number>;
+  /** Outer size in pixels; the core is three quarters of it. */
+  size?: number;
+}) {
   const core = useRef<HTMLDivElement>(null);
   const halo = useRef<HTMLDivElement>(null);
 
@@ -172,15 +187,17 @@ function Orb({ state, muted, micLevel, botLevel }: { state: CallState; muted: bo
 
   const quiet = state === 'ended' || state === 'error' || muted;
   return (
-    <div className="relative grid size-[176px] place-items-center" aria-hidden>
+    <div className="relative grid place-items-center" style={{ width: size, height: size }} aria-hidden>
       <div ref={halo} className={cx('absolute inset-0 rounded-full bg-accent-soft', quiet && 'opacity-0')} />
       <div
         ref={core}
         className={cx(
-          'size-[132px] rounded-full transition-[filter,opacity] duration-300',
+          'rounded-full transition-[filter,opacity] duration-300',
           quiet ? 'opacity-40 grayscale' : state === 'speaking' ? 'opacity-100' : 'opacity-90',
         )}
         style={{
+          width: Math.round(size * 0.75),
+          height: Math.round(size * 0.75),
           background:
             'radial-gradient(circle at 35% 30%, #5fbf8f 0%, var(--color-accent) 48%, var(--color-accent-hover) 100%)',
           boxShadow: '0 12px 40px rgb(26 127 82 / 0.25), inset 0 -8px 24px rgb(0 0 0 / 0.12)',

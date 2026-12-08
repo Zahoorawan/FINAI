@@ -7,6 +7,17 @@ import type { AssistantAction } from './assistant';
 /** Where the call is: what the orb and its label show. */
 export type CallState = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking' | 'ended' | 'error';
 
+/** What the call's status says, in the panel and on the bubble. */
+export const CALL_LABEL: Record<CallState, string> = {
+  idle: 'Starting',
+  connecting: 'Connecting',
+  listening: 'Listening',
+  thinking: 'Thinking',
+  speaking: 'Speaking',
+  ended: 'Call ended',
+  error: 'Not connected',
+};
+
 export type VoiceItem =
   | { kind: 'user'; text: string }
   | { kind: 'assistant'; text: string }
@@ -202,12 +213,19 @@ export function useVoiceCall(onAction?: (a: AssistantAction) => void) {
     if (!next) micLevel.current = 0;
   }, []);
 
+  /** Back to no call at all, for example after the user dismissed a failed one. */
+  const reset = useCallback(() => {
+    if (client.current) return;
+    setState('idle');
+    setError(null);
+  }, []);
+
   /** Confirm or cancel a proposed change from its card while the call is on. */
   const resolve = useCallback(async (action: AssistantAction, accept: boolean) => {
     client.current?.sendClientMessage('resolve-action', { id: action.id, accept });
   }, []);
 
-  // Hang up when the page goes away.
+  // Hang up when the app goes away (signing out, closing the tab); moving between pages keeps the call.
   useEffect(() => () => void client.current?.disconnect().catch(() => undefined), []);
 
   /** A short tone through the same output, to check the speakers (and unblock autoplay). */
@@ -227,5 +245,5 @@ export function useVoiceCall(onAction?: (a: AssistantAction) => void) {
     setError(null);
   }, []);
 
-  return { state, items, muted, error, conversationId, micLevel, botLevel, start, end, toggleMute, resolve, testSound };
+  return { state, items, muted, error, conversationId, micLevel, botLevel, start, end, reset, toggleMute, resolve, testSound };
 }

@@ -24,6 +24,7 @@ import { useWorkspace, WorkspaceContext, type Workspace } from '@/lib/workspace'
 import { cx } from '@/lib/cx';
 
 import { AddDialog, type AddMode } from './AddDialog';
+import { VoiceProvider } from './VoiceProvider';
 
 
 const NAV = [
@@ -55,6 +56,7 @@ export function Shell() {
 
   return (
     <WorkspaceContext.Provider value={workspace}>
+      <VoiceProvider>
       <div className="flex min-h-screen">
         <Sidebar onSearch={() => setPaletteOpen(true)} onAdd={() => setAddMode('sms')} />
         <main className="m-2 ml-0 flex min-w-0 flex-1 flex-col rounded-2xl bg-page shadow-[0_0_0_1px_var(--color-line)]">
@@ -65,6 +67,7 @@ export function Shell() {
       </div>
       <AddDialog mode={addMode} onClose={() => setAddMode(null)} onModeChange={setAddMode} />
       <Palette open={paletteOpen} onOpenChange={setPaletteOpen} onAdd={(m) => setAddMode(m)} />
+      </VoiceProvider>
     </WorkspaceContext.Provider>
   );
 }

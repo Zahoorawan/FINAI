@@ -11,10 +11,7 @@ import { ApiError, api, del, post } from '@/lib/api';
 import { streamChat, type AssistantAction, type ChatEvent, type ChatItem, type Conversation } from '@/lib/assistant';
 import { cx } from '@/lib/cx';
 import { Markdown } from '@/lib/markdown';
-import { useVoiceCall } from '@/lib/voice';
-
-/** Queries a confirmed change can affect, refreshed after it is saved. */
-const AFFECTED = ['transactions', 'summary', 'forecast', 'budgets', 'goals', 'recurring', 'anomalies', 'accounts'];
+import { useActionSaved, useVoice } from '@/lib/voice-context';
 
 export default function Assistant() {
   const queryClient = useQueryClient();
@@ -36,7 +33,10 @@ export default function Assistant() {
     queryFn: () => api<{ enabled: boolean; model: string; reason: string | null }>('/voice/status'),
     retry: false,
   });
-  const [voiceOpen, setVoiceOpen] = useState(false);
+  // The voice call belongs to the whole app (see VoiceProvider), so it keeps going on other pages.
+  const voice = useVoice();
+  const call = voice.call;
+  const voiceOpen = voice.panelOpen;
 
   // Keep the newest message in view while it streams in.
   useEffect(() => {
@@ -113,28 +113,15 @@ export default function Assistant() {
     queueMicrotask(() => void send(asked));
   }, [asked, status.data?.enabled, send, setParams]);
 
-  const saved = useCallback(
-    (action: AssistantAction) => {
-      if (action.status === 'done') {
-        toast.success('Saved', { description: action.summary });
-        for (const key of AFFECTED) void queryClient.invalidateQueries({ queryKey: [key] });
-        void queryClient.invalidateQueries({ queryKey: ['assistant', 'suggestions'] });
-      } else if (action.status === 'failed') toast.error(action.error ?? 'Could not save that');
-    },
-    [queryClient],
-  );
-  const call = useVoiceCall(saved);
+  const saved = useActionSaved();
 
   const talk = () => {
     abort.current?.abort();
-    setVoiceOpen(true);
-    void call.start(active);
+    voice.start(active);
   };
 
   const closeVoice = () => {
-    void call.end();
-    setVoiceOpen(false);
-    void queryClient.invalidateQueries({ queryKey: ['assistant', 'conversations'] });
+    voice.close();
     // The call's transcript is in the same history; show it as a chat.
     void open(call.conversationId ?? active);
   };
@@ -214,6 +201,7 @@ export default function Assistant() {
             onMute={call.toggleMute}
             onEnd={() => void call.end()}
             onClose={closeVoice}
+            onMinimise={voice.minimise}
             onRetry={() => void call.start(call.conversationId ?? active)}
             onTestSound={call.testSound}
             onResolve={call.resolve}
