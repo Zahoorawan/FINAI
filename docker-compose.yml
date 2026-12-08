@@ -1,4 +1,6 @@
 # Local PostgreSQL for development. Start with: docker compose up -d db
+# If another PostgreSQL already uses 5432 on this computer, put FINAI_DB_PORT=5433 in a .env file next to
+# this one, and use port 5433 in FINAI_DATABASE_URL in backend/.env.
 services:
   db:
     image: postgres:16
@@ -7,7 +9,7 @@ services:
       POSTGRES_PASSWORD: finai
       POSTGRES_DB: finai
     ports:
-      - "5432:5432"
+      - "${FINAI_DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./backend/db-init:/docker-entrypoint-initdb.d:ro
