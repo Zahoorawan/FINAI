@@ -145,6 +145,16 @@
     }
   }
 
+  /* Edit and delete icons at the end of a ledger row. */
+  .row-action {
+    @apply inline-flex size-7 items-center justify-center rounded-md text-ink-3 transition-colors duration-150 hover:bg-card hover:text-ink focus-visible:outline-2 focus-visible:outline-accent;
+  }
+  @media (hover: none) {
+    .ledger .opacity-0 {
+      opacity: 1;
+    }
+  }
+
   /* Popups from Base UI: enter from 0.96 at the trigger, exit the same way. */
   .pop {
     transform-origin: var(--transform-origin);

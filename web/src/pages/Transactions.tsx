@@ -75,7 +75,7 @@ export default function Transactions() {
     <div className="flex flex-col gap-5 px-8 py-7">
       <PageHeader
         title="Transactions"
-        description="Click a row for details. Change a category and FinAI remembers it for that merchant."
+        description="Click a row, or the pencil and bin at its end, to edit or delete it. Change a category and FinAI remembers it for that merchant."
         actions={
           <>
             <Button

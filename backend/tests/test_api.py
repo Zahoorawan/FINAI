@@ -109,3 +109,26 @@ def test_get_single_transaction(auth_client) -> None:
     first = auth_client.get("/api/transactions").json()[0]
     assert auth_client.get(f"/api/transactions/{first['id']}").json()["amount"] == first["amount"]
     assert auth_client.get("/api/transactions/export.csv").status_code == 200
+
+
+def test_edit_every_field_then_delete(auth_client) -> None:
+    cash = auth_client.post("/api/accounts", json={"kind": "cash", "institution": "Cash"}).json()
+    bank = auth_client.post("/api/accounts", json={"kind": "bank", "institution": "HBL"}).json()
+    entry = {"account_id": cash["id"], "txn_date": "2026-12-01", "amount": "1200", "merchant_raw": "FOODPANDA"}
+    txn = auth_client.post("/api/transactions", json=entry).json()
+
+    edited = auth_client.patch(f"/api/transactions/{txn['id']}", json={
+        "amount": "1250.50", "txn_date": "2026-11-30", "merchant_raw": "Bashir General Store",
+        "note": "monthly ration", "account_id": bank["id"], "channel": "card", "category_slug": "groceries",
+    })
+    assert edited.status_code == 200
+    got = edited.json()
+    assert (got["amount"], got["txn_date"], got["note"], got["channel"]) == ("1250.50", "2026-11-30", "monthly ration", "card")
+    assert got["merchant"] == "Bashir General Store"  # not the old matched name
+    assert got["account_id"] == bank["id"] and got["category_slug"] == "groceries"
+
+    assert auth_client.patch(f"/api/transactions/{txn['id']}", json={"category_slug": "nope"}).status_code == 422
+    assert auth_client.get(f"/api/transactions/{txn['id']}").json()["category_slug"] == "groceries"
+
+    assert auth_client.delete(f"/api/transactions/{txn['id']}").status_code == 204
+    assert auth_client.get(f"/api/transactions/{txn['id']}").status_code == 404

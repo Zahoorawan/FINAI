@@ -176,13 +176,19 @@ class Ledger:
         row = self.get(txn_id)
         slug = changes.pop("category_slug", None)
         if slug:
+            self._categoriser.category_id(slug)  # an unknown slug fails before anything changes
+        if "account_id" in changes:
+            self._account(changes["account_id"])
+        renamed = "merchant_raw" in changes and changes["merchant_raw"] != row.merchant_raw
+        for field_name, value in changes.items():
+            setattr(row, field_name, value)
+        if renamed:  # the shown name comes from the matched merchant, so match the new text again
+            row.merchant_id = self._categoriser.categorise(
+                self._user_id, row.merchant_raw, row.note, row.direction, row.channel).merchant_id
+        if slug:
             row.category_id = self._categoriser.category_id(slug)
             row.category_source, row.category_confidence = "override", 1.0
             self._categoriser.remember(self._user_id, row.merchant_raw, slug)
-        if "account_id" in changes:
-            self._account(changes["account_id"])
-        for field_name, value in changes.items():
-            setattr(row, field_name, value)
         self._session.flush()
         return row
 

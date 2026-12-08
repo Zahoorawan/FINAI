@@ -1,15 +1,15 @@
 import { Popover } from '@base-ui/react/popover';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronDown, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, Pencil, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import { ApiError, del, patch } from '@/lib/api';
-import { decidedBy, LOW_CONFIDENCE, longDate, money, shortDate } from '@/lib/format';
-import { useCategories } from '@/lib/queries';
-import type { Direction, Transaction } from '@/lib/types';
+import { decidedBy, LOW_CONFIDENCE, longDate, money, shortDate, todayIso } from '@/lib/format';
+import { useAccounts, useCategories } from '@/lib/queries';
+import type { Channel, Direction, Transaction } from '@/lib/types';
 
-import { Amount, Button, Notice, Sheet, Skeleton } from './ui';
+import { Amount, Button, Field, Notice, Select, Sheet, Skeleton, Tabs } from './ui';
 import { cx } from '@/lib/cx';
 
 const SOURCE: Record<string, string> = {
@@ -23,6 +23,11 @@ const SOURCE: Record<string, string> = {
 
 export function TxnTable({ rows, loading, compact }: { rows: Transaction[] | undefined; loading?: boolean; compact?: boolean }) {
   const [open, setOpen] = useState<Transaction | null>(null);
+  const [mode, setMode] = useState<SheetMode>('view');
+  const show = (t: Transaction, m: SheetMode = 'view') => {
+    setMode(m);
+    setOpen(t);
+  };
   if (loading && !rows) {
     return (
       <div className="flex flex-col gap-2 px-5 py-3">
@@ -43,7 +48,10 @@ export function TxnTable({ rows, loading, compact }: { rows: Transaction[] | und
             <th className="py-2 pl-4 font-normal">Description</th>
             <th className="w-[200px] py-2 font-normal">Category</th>
             {compact ? null : <th className="w-[170px] py-2 font-normal">Account</th>}
-            <th className="w-[140px] py-2 pr-5 text-right font-normal">Amount</th>
+            <th className="w-[140px] py-2 pr-2 text-right font-normal">Amount</th>
+            <th className="w-[76px] py-2 pr-4 font-normal">
+              <span className="sr-only">Actions</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -51,9 +59,9 @@ export function TxnTable({ rows, loading, compact }: { rows: Transaction[] | und
             <tr
               key={t.id}
               tabIndex={0}
-              onClick={() => setOpen(t)}
-              onKeyDown={(e) => e.key === 'Enter' && setOpen(t)}
-              className="row-hover cursor-default border-t border-line outline-none focus-visible:bg-raised"
+              onClick={() => show(t)}
+              onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && show(t)}
+              className="group/row row-hover cursor-default border-t border-line outline-none focus-visible:bg-raised"
             >
               <td className="num py-2.5 pl-5 text-[13px] text-ink-2">{shortDate(t.txn_date)}</td>
               <td className="py-2.5 pl-4">
@@ -71,17 +79,29 @@ export function TxnTable({ rows, loading, compact }: { rows: Transaction[] | und
                 <CategoryPicker txn={t} />
               </td>
               {compact ? null : <td className="truncate py-2.5 text-[13px] text-ink-2">{t.account_name}</td>}
-              <td className="py-2.5 pr-5 text-right">
+              <td className="py-2.5 pr-2 text-right">
                 <Amount value={t.amount} direction={t.direction} exact />
+              </td>
+              <td className="py-2 pr-4" onClick={(e) => e.stopPropagation()}>
+                <div className="flex justify-end gap-0.5 opacity-0 transition-opacity duration-150 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-within:opacity-100">
+                  <button type="button" className="row-action" onClick={() => show(t, 'edit')} aria-label={`Edit ${t.merchant ?? t.note ?? 'transaction'}`} title="Edit">
+                    <Pencil size={14} />
+                  </button>
+                  <button type="button" className="row-action hover:text-negative" onClick={() => show(t, 'delete')} aria-label={`Delete ${t.merchant ?? t.note ?? 'transaction'}`} title="Delete">
+                    <Trash2 size={14} />
+                  </button>
+                </div>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <TxnSheet txn={open} onClose={() => setOpen(null)} />
+      <TxnSheet txn={open} mode={mode} onMode={setMode} onClose={() => setOpen(null)} />
     </>
   );
 }
+
+type SheetMode = 'view' | 'edit' | 'delete';
 
 function kindsFor(direction: Direction) {
   return direction === 'credit' ? ['income', 'transfer'] : ['expense', 'transfer'];
@@ -170,9 +190,10 @@ export function CategoryPicker({ txn, wide, onChanged }: { txn: Transaction; wid
   );
 }
 
-function TxnSheet({ txn, onClose }: { txn: Transaction | null; onClose: () => void }) {
+function TxnSheet({ txn, mode, onMode, onClose }: { txn: Transaction | null; mode: SheetMode; onMode: (m: SheetMode) => void; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const [confirming, setConfirming] = useState(false);
+  const confirming = mode === 'delete';
+  const setConfirming = (on: boolean) => onMode(on ? 'delete' : 'view');
   const [last, setLast] = useState<Transaction | null>(null);
   const [edited, setEdited] = useState<Transaction | null>(null);
   if (txn && txn !== last) setLast(txn);
@@ -189,6 +210,7 @@ function TxnSheet({ txn, onClose }: { txn: Transaction | null; onClose: () => vo
       setConfirming(false);
       onClose();
     },
+    onError: (e) => toast.error((e as ApiError).message || 'Could not delete this transaction'),
   });
 
   return (
@@ -200,9 +222,19 @@ function TxnSheet({ txn, onClose }: { txn: Transaction | null; onClose: () => vo
           onClose();
         }
       }}
-      title="Transaction"
+      title={mode === 'edit' ? 'Edit transaction' : 'Transaction'}
     >
-      {t ? (
+      {t && mode === 'edit' ? (
+        <EditForm
+          key={t.id}
+          txn={t}
+          onCancel={() => onMode('view')}
+          onSaved={(saved) => {
+            setEdited(saved);
+            onMode('view');
+          }}
+        />
+      ) : t ? (
         <div className="flex flex-col gap-6 p-5">
           <div className="flex flex-col gap-1">
             <span className="text-[15px] text-ink-2">{t.merchant ?? t.note ?? t.category_name}</span>
@@ -255,7 +287,7 @@ function TxnSheet({ txn, onClose }: { txn: Transaction | null; onClose: () => vo
             ) : null}
           </dl>
 
-          <div className="border-t border-line pt-5">
+          <div className="flex flex-col gap-3 border-t border-line pt-5">
             {confirming ? (
               <div className="flex flex-col gap-3">
                 <Notice tone="negative">Delete this transaction? This cannot be undone.</Notice>
@@ -267,13 +299,126 @@ function TxnSheet({ txn, onClose }: { txn: Transaction | null; onClose: () => vo
                 </div>
               </div>
             ) : (
-              <Button kind="ghost" icon={<Trash2 size={15} />} onClick={() => setConfirming(true)}>
-                Delete transaction
-              </Button>
+              <div className="flex gap-2">
+                <Button icon={<Pencil size={15} />} onClick={() => onMode('edit')}>
+                  Edit
+                </Button>
+                <Button kind="ghost" icon={<Trash2 size={15} />} onClick={() => setConfirming(true)}>
+                  Delete
+                </Button>
+              </div>
             )}
           </div>
         </div>
       ) : null}
     </Sheet>
+  );
+}
+
+const CHANNELS: { value: Channel; label: string }[] = [
+  { value: 'cash', label: 'Cash' },
+  { value: 'card', label: 'Card' },
+  { value: 'ibft', label: 'Bank transfer (IBFT)' },
+  { value: 'raast', label: 'Raast' },
+  { value: 'wallet', label: 'Mobile wallet' },
+  { value: 'atm', label: 'ATM' },
+  { value: 'bill', label: 'Bill payment' },
+  { value: 'other', label: 'Other' },
+];
+
+function EditForm({ txn, onCancel, onSaved }: { txn: Transaction; onCancel: () => void; onSaved: (t: Transaction) => void }) {
+  const queryClient = useQueryClient();
+  const accounts = useAccounts();
+  const categories = useCategories();
+  const [direction, setDirection] = useState<Direction>(txn.direction);
+  const [amount, setAmount] = useState(String(Number(txn.amount)));
+  const [date, setDate] = useState(txn.txn_date);
+  const [merchant, setMerchant] = useState(txn.merchant_raw ?? '');
+  const [note, setNote] = useState(txn.note ?? '');
+  const [account, setAccount] = useState(txn.account_id);
+  const [channel, setChannel] = useState<Channel>(txn.channel);
+  const [category, setCategory] = useState(txn.category_slug);
+
+  const clean = amount.replace(/,/g, '').trim();
+  const validAmount = /^\d+(\.\d{1,2})?$/.test(clean) && Number(clean) > 0;
+  const catOptions = (categories.data ?? [])
+    .filter((c) => kindsFor(direction).includes(c.kind))
+    .map((c) => ({ value: c.slug, label: c.name }));
+  const categoryOk = catOptions.some((o) => o.value === category);
+
+  const save = useMutation({
+    mutationFn: () => {
+      const body: Record<string, unknown> = {};
+      if (direction !== txn.direction) body.direction = direction;
+      if (Number(clean) !== Number(txn.amount)) body.amount = clean;
+      if (date !== txn.txn_date) body.txn_date = date;
+      if (merchant.trim() !== (txn.merchant_raw ?? '')) body.merchant_raw = merchant.trim() || null;
+      if (note.trim() !== (txn.note ?? '')) body.note = note.trim() || null;
+      if (account !== txn.account_id) body.account_id = account;
+      if (channel !== txn.channel) body.channel = channel;
+      if (category !== txn.category_slug) body.category_slug = category;
+      return patch<Transaction>(`/transactions/${txn.id}`, body);
+    },
+    onSuccess: (t) => {
+      void queryClient.invalidateQueries();
+      toast.success('Transaction updated');
+      onSaved(t);
+    },
+  });
+
+  return (
+    <form
+      className="flex flex-col gap-4 p-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <Tabs<Direction>
+        value={direction}
+        onChange={setDirection}
+        options={[
+          { value: 'debit', label: 'Money out' },
+          { value: 'credit', label: 'Money in' },
+        ]}
+      />
+      <div className="grid grid-cols-2 gap-4">
+        <Field label="Amount (Rs)" error={amount && !validAmount ? 'Enter an amount like 1250 or 1250.50' : null}>
+          <input className="input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus />
+        </Field>
+        <Field label="Date">
+          <input className="input num" type="date" value={date} max={todayIso()} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+      </div>
+      <Field label={direction === 'debit' ? 'Paid to' : 'Received from'}>
+        <input className="input" value={merchant} onChange={(e) => setMerchant(e.target.value)} placeholder="Optional" />
+      </Field>
+      <Field label="Note">
+        <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
+      </Field>
+      <Field label="Category" error={categoryOk ? null : 'Pick a category that fits money ' + (direction === 'debit' ? 'out' : 'in')}>
+        <Select label="Category" value={categoryOk ? category : null} onChange={(v) => v && setCategory(v)} options={catOptions} placeholder="Choose a category" />
+      </Field>
+      <div className="grid grid-cols-2 gap-4">
+        <Field label="Account">
+          <Select
+            label="Account"
+            value={account}
+            onChange={(v) => v && setAccount(v)}
+            options={(accounts.data ?? []).map((a) => ({ value: a.id, label: `${a.nickname ?? a.institution}${a.last4 ? ` ··${a.last4}` : ''}` }))}
+          />
+        </Field>
+        <Field label="Paid by">
+          <Select label="Paid by" value={channel} onChange={(v) => v && setChannel(v as Channel)} options={CHANNELS} />
+        </Field>
+      </div>
+      {save.error ? <Notice tone="negative">{(save.error as ApiError).message}</Notice> : null}
+      <div className="flex justify-end gap-2 border-t border-line pt-4">
+        <Button onClick={onCancel}>Cancel</Button>
+        <Button kind="primary" type="submit" busy={save.isPending} disabled={!validAmount || !date || !categoryOk}>
+          Save changes
+        </Button>
+      </div>
+    </form>
   );
 }
