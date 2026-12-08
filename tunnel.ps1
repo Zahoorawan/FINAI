@@ -26,9 +26,12 @@ if (-not $cf) {
 
 # Find FinAI's API: start.ps1 moves it off 8000 when another program holds that port.
 $port = $null
+# 127.0.0.1, not localhost: Windows PowerShell tries IPv6 first and loses about 2 s on every port.
+$listening = (Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue).LocalPort
 foreach ($p in 8000..8020) {
+    if ($listening -notcontains $p) { continue }
     try {
-        $spec = Invoke-RestMethod "http://localhost:$p/openapi.json" -TimeoutSec 2
+        $spec = Invoke-RestMethod "http://127.0.0.1:$p/openapi.json" -TimeoutSec 5
         if ($spec.info.title -eq 'FinAI API') { $port = $p; break }
     } catch { }
 }
@@ -40,7 +43,7 @@ Write-Host "FinAI API found on port $port." -ForegroundColor Green
 
 $log = Join-Path $env:TEMP 'finai-tunnel.log'
 Remove-Item $log -ErrorAction SilentlyContinue
-$proc = Start-Process $cf -ArgumentList 'tunnel', '--no-autoupdate', '--url', "http://localhost:$port" -NoNewWindow -PassThru -RedirectStandardError $log
+$proc = Start-Process $cf -ArgumentList 'tunnel', '--no-autoupdate', '--url', "http://127.0.0.1:$port" -NoNewWindow -PassThru -RedirectStandardError $log
 
 $url = $null
 for ($i = 0; $i -lt 60 -and -not $url; $i++) {
