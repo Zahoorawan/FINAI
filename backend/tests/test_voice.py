@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import select
 
 from finai import voice
-from finai.agent import ANSWER_CHANGE, TOOLS, VOICE_TOOLS, AssistantError, Toolbox, assistant
+from finai.agent import ANSWER_CHANGE, TOOLS, VOICE_TOOLS, Toolbox, assistant
 from finai.agent.prompt import system_prompt
 from finai.auth.service import register
 from finai.db import _session_factory
@@ -165,8 +165,21 @@ def test_a_call_continues_a_chat_with_its_earlier_turns(people) -> None:
     assert recent == [{"role": "user", "content": "How much did I spend on dining?"},
                       {"role": "assistant", "content": "Rs 12,000 this month."}]
     assert "speaking, not writing" in prompt.lower() or "short" in prompt.lower()
-    with pytest.raises(AssistantError):  # someone else's chat cannot be continued
-        _store(other, convo_id)
+    # Someone else's chat cannot be continued: the call starts a new chat of their own instead.
+    theirs = _store(other, convo_id)
+    try:
+        assert theirs.convo.id != convo_id and theirs.convo.user_id == other.id and theirs.recent() == []
+    finally:
+        asyncio.run(theirs.close())
+
+
+def test_a_call_on_a_deleted_chat_starts_a_new_one(people) -> None:
+    _, me, _ = people
+    store = _store(me, uuid.uuid4())  # an id the page kept after the chat was deleted
+    try:
+        assert store.convo.user_id == me.id and store.recent() == []
+    finally:
+        asyncio.run(store.close())
 
 
 def test_offer_api_needs_sign_in_and_owns_its_calls(client, people, monkeypatch) -> None:

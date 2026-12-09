@@ -1,0 +1,38 @@
+{
+  // Run and Debug (Ctrl+Shift+D): pick "FinAI: API + web app" and press F5.
+  // The API runs on port 8001 because another program on this PC uses 8000.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "FinAI API (port 8001)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["finai.main:app", "--port", "8001"],
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/backend/.venv/Scripts/python.exe",
+      "envFile": "${workspaceFolder}/backend/.env",
+      "preLaunchTask": "Database (Docker)",
+      "justMyCode": true,
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "FinAI web app (port 5173)",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/web",
+      "runtimeExecutable": "npm.cmd",
+      "runtimeArgs": ["run", "dev"],
+      "env": { "FINAI_API_PORT": "8001" },
+      "console": "integratedTerminal",
+      "serverReadyAction": { "pattern": "Local:\\s+(https?://\\S+)", "uriFormat": "%s", "action": "openExternally" }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "FinAI: API + web app",
+      "configurations": ["FinAI API (port 8001)", "FinAI web app (port 5173)"],
+      "stopAll": true
+    }
+  ]
+}

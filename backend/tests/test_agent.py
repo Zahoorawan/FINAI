@@ -209,6 +209,14 @@ def test_rate_limits_end_the_turn_politely(demo) -> None:
     assert off[-1]["kind"] == "key"
 
 
+def test_a_deleted_conversation_starts_a_new_one(demo) -> None:
+    session, me, _ = demo
+    gone = uuid.uuid4()  # the page still held this id after the chat was deleted
+    events = _events(assistant(session, me, ScriptedLLM([Turn("Hello!")]), TODAY).send("hello", gone))
+    assert events[0]["type"] == "conversation" and events[0]["id"] != str(gone)
+    assert events[-1]["type"] == "done"
+
+
 def test_the_loop_stops(demo) -> None:
     session, me, _ = demo
     llm = ScriptedLLM([_call("budget_status")] * 10)
