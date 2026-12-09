@@ -1,0 +1,29 @@
+{
+  // Terminal > Run Task... Docker Desktop must be running for the database.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Database (Docker)",
+      "type": "shell",
+      "command": "docker compose up -d db",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "WhatsApp tunnel",
+      "detail": "Public HTTPS address for Meta's webhook; keep it running while you use WhatsApp",
+      "type": "shell",
+      "command": "powershell -ExecutionPolicy Bypass -File .\\tunnel.ps1",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Backend tests",
+      "type": "shell",
+      "command": ".\\.venv\\Scripts\\python.exe -m pytest",
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "problemMatcher": []
+    }
+  ]
+}
