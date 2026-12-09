@@ -53,6 +53,12 @@ export default function Assistant() {
     try {
       setItems(await api<ChatItem[]>(`/assistant/conversations/${id}`));
     } catch (e) {
+      // Deleted or never saved: forget it, so the next message starts a new conversation.
+      if ((e as ApiError).status === 404) {
+        setActive(null);
+        void queryClient.invalidateQueries({ queryKey: ['assistant', 'conversations'] });
+        return;
+      }
       toast.error((e as ApiError).message);
     } finally {
       setLoading(false);

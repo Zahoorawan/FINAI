@@ -47,8 +47,9 @@ class VoiceStore:
                 raise LookupError("user")
             self.user = user
             self.bot = Assistant(self._session, user, None, today, tools=VOICE_TOOLS)
-            if conversation_id:
-                self.convo = self.bot.conversation(conversation_id)
+            convo = self.bot.find(conversation_id)  # a deleted conversation starts a new one
+            if convo is not None:
+                self.convo = convo
             else:
                 self.convo = Conversation(user_id=user.id, title=f"Voice chat, {datetime.now():%d %b %H:%M}")
                 self._session.add(self.convo)

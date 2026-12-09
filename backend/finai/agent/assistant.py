@@ -65,6 +65,13 @@ class Assistant:
             raise AssistantError("conversation")
         return c
 
+    def find(self, conversation_id: uuid.UUID | None) -> Conversation | None:
+        """The user's conversation with this id, or None when there is no id or it no longer exists."""
+        if not conversation_id:
+            return None
+        c = self._session.get(Conversation, conversation_id)
+        return c if c is not None and c.user_id == self._user.id else None
+
     def delete(self, conversation_id: uuid.UUID) -> None:
         self._session.delete(self.conversation(conversation_id))
         self._session.flush()
@@ -96,9 +103,9 @@ class Assistant:
         if not text:
             yield {"type": "error", "message": "Type a question first.", "kind": "input"}
             return
-        if conversation_id:
-            convo = self.conversation(conversation_id)
-        else:
+        # A conversation deleted since the page opened it (or never saved) starts a new one instead of failing.
+        convo = self.find(conversation_id)
+        if convo is None:
             title = text if len(text) <= 60 else text[:57].rstrip() + "..."
             convo = Conversation(user_id=self._user.id, title=title)
             self._session.add(convo)
